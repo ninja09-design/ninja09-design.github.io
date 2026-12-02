@@ -84,12 +84,6 @@
                     <span id="sync-text" class="hidden sm:inline">Salvato</span>
                 </div>
 
-                <!-- Pulsante Sincronizzazione Dispositivi -->
-                <button id="btn-sync" title="Sincronizza tra telefono e computer" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-sm text-sm font-medium flex items-center gap-1.5">
-                    <i class="ph ph-cloud-arrow-up text-lg text-indigo-600 dark:text-indigo-400"></i>
-                    <span class="hidden lg:inline">Sincronizza</span>
-                </button>
-
                 <!-- Pulsanti Backup Export / Import -->
                 <button id="btn-export" title="Scarica backup voti" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-sm text-sm font-medium flex items-center gap-1.5">
                     <i class="ph ph-download-simple text-lg text-emerald-600"></i>
@@ -100,6 +94,12 @@
                     <span class="hidden lg:inline">Importa</span>
                 </button>
                 <input type="file" id="import-file-input" accept=".json" class="hidden">
+
+                <!-- Pulsante Dati Demo -->
+                <button id="btn-demo" title="Carica dati di esempio" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-sm text-sm font-medium flex items-center gap-1.5">
+                    <i class="ph ph-magic-wand text-lg text-indigo-500"></i>
+                    <span class="hidden md:inline">Demo</span>
+                </button>
 
                 <!-- Pulsante Reset -->
                 <button id="btn-reset" title="Cancella tutti i dati" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition shadow-sm">
@@ -158,11 +158,25 @@
             </div>
         </section>
 
-        <!-- Barra Aggiunta Voti e Nuova Materia -->
+        <!-- Barra Aggiunta Nuova Materia -->
         <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm mb-8">
-            <!-- Barra Aggiunta Rapida Voto con Icona Nuova Materia -->
-            <form id="quick-add-grade-form" class="flex flex-col sm:flex-row gap-3">
-                <div class="flex items-center gap-2 flex-1">
+            <form id="add-subject-form" class="flex flex-col sm:flex-row gap-3">
+                <div class="relative flex-1">
+                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                        <i class="ph ph-book-bookmark text-lg"></i>
+                    </div>
+                    <input type="text" id="subject-name-input" placeholder="Nome nuova materia (es. Matematica, Italiano, Inglese...)" required
+                        class="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                </div>
+                <button type="submit" class="px-6 py-3 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-semibold rounded-xl text-sm transition shadow-sm shadow-blue-500/20 flex items-center justify-center gap-2 whitespace-nowrap">
+                    <i class="ph-bold ph-plus"></i>
+                    Aggiungi Materia
+                </button>
+            </form>
+
+            <!-- Barra Aggiunta Rapida Voto Senza Cercare la Materia -->
+            <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800/80">
+                <form id="quick-add-grade-form" class="flex flex-col sm:flex-row gap-3">
                     <div class="relative flex-1">
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                             <i class="ph ph-book-open text-lg"></i>
@@ -172,45 +186,17 @@
                             <!-- Opzioni materie popolate dinamicamente -->
                         </select>
                     </div>
-                    <button type="button" id="btn-toggle-new-subject" title="Nuova materia" aria-label="Nuova materia" aria-expanded="false"
-                        class="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/80 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/60 active:scale-[0.98] transition shrink-0 flex items-center justify-center">
-                        <i class="ph-bold ph-folder-plus text-lg"></i>
+                    <input type="text" id="quick-grade-value" placeholder="Voto (es. 6.5, 7+, 6-)" required
+                        class="w-full sm:w-44 px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                    <select id="quick-grade-type" aria-label="Tipo prova"
+                        class="w-full sm:w-32 px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                        <option value="Scritto">Scritto</option>
+                        <option value="Orale">Orale</option>
+                    </select>
+                    <button type="submit" class="px-5 py-2.5 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 active:scale-[0.99] text-white font-semibold rounded-xl text-sm transition shadow-sm flex items-center justify-center gap-2 whitespace-nowrap">
+                        <i class="ph-bold ph-plus-circle"></i>
+                        Aggiungi Voto
                     </button>
-                </div>
-                <select id="quick-grade-value" aria-label="Seleziona voto" required
-                    class="w-full sm:w-44 px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
-                    <!-- Opzioni voti popolate dinamicamente -->
-                </select>
-                <select id="quick-grade-type" aria-label="Tipo prova"
-                    class="w-full sm:w-32 px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
-                    <option value="Scritto">Scritto</option>
-                    <option value="Orale">Orale</option>
-                </select>
-                <button type="submit" class="px-5 py-2.5 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 active:scale-[0.99] text-white font-semibold rounded-xl text-sm transition shadow-sm flex items-center justify-center gap-2 whitespace-nowrap">
-                    <i class="ph-bold ph-plus-circle"></i>
-                    Aggiungi Voto
-                </button>
-            </form>
-
-            <!-- Pannello Nuova Materia (a scomparsa al click sull'icona) -->
-            <div id="new-subject-panel" class="hidden mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80 animate-fade-in">
-                <form id="add-subject-form" class="flex flex-col sm:flex-row gap-2.5">
-                    <div class="relative flex-1">
-                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                            <i class="ph ph-book-bookmark text-lg"></i>
-                        </div>
-                        <input type="text" id="subject-name-input" placeholder="Nome nuova materia (es. Latino, Geografia, Disegno...)" required
-                            class="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
-                    </div>
-                    <div class="flex gap-2">
-                        <button type="submit" class="flex-1 sm:flex-initial px-5 py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-semibold rounded-xl text-sm transition shadow-sm shadow-blue-500/20 flex items-center justify-center gap-1.5 whitespace-nowrap">
-                            <i class="ph-bold ph-plus"></i>
-                            Crea Materia
-                        </button>
-                        <button type="button" id="btn-close-new-subject" title="Chiudi" class="px-3 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-sm transition flex items-center justify-center">
-                            <i class="ph-bold ph-x"></i>
-                        </button>
-                    </div>
                 </form>
             </div>
         </section>
@@ -240,57 +226,6 @@
     <!-- Notification Toast (Sostituisce alert()) -->
     <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-    <!-- Modale Sincronizzazione tra Dispositivi -->
-    <div id="sync-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-xl animate-fade-in">
-            <div class="flex items-center justify-between gap-3 mb-3">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                        <i class="ph-bold ph-arrows-left-right text-xl"></i>
-                    </div>
-                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">Sincronizza PC e Telefono</h3>
-                </div>
-                <button type="button" id="btn-close-sync" title="Chiudi" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-                    <i class="ph-bold ph-x text-lg"></i>
-                </button>
-            </div>
-
-            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
-                Usa lo stesso <strong>codice di sincronizzazione</strong> sul computer e sul telefono per avere sempre gli stessi voti e le stesse materie in tempo reale.
-            </p>
-
-            <div class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3 mb-4">
-                <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 block mb-1">Il tuo codice attuale</span>
-                <div class="flex items-center justify-between gap-2">
-                    <code id="current-sync-code" class="text-xs sm:text-sm font-mono font-bold text-indigo-600 dark:text-indigo-400 break-all">---</code>
-                    <button type="button" id="btn-copy-sync-code" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0 flex items-center gap-1">
-                        <i class="ph ph-copy"></i>
-                        <span>Copia</span>
-                    </button>
-                </div>
-            </div>
-
-            <form id="sync-code-form" class="space-y-3">
-                <div>
-                    <label for="sync-code-input" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                        Collega altro dispositivo (incolla codice o crea uno nuovo)
-                    </label>
-                    <input type="text" id="sync-code-input" placeholder="Es. mario-libretto-2026"
-                        class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
-                </div>
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <button type="button" id="btn-generate-sync-code" class="px-3 py-2 rounded-xl text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition flex items-center gap-1">
-                        <i class="ph-bold ph-shuffle"></i>
-                        Nuovo codice casuale
-                    </button>
-                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition shadow-sm">
-                        Collega e Sincronizza
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-
     <!-- Modale di Conferma Reset (Sostituisce confirm()) -->
     <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
         <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 border border-slate-200 dark:border-slate-800 shadow-xl animate-fade-in">
@@ -298,30 +233,29 @@
                 <i class="ph-bold ph-warning text-2xl"></i>
             </div>
             <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">Cancellare tutto?</h3>
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+            <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">
+                Questa azione eliminerà definitivamente tutte le materie e i voti salvati. Non potrai annullare l'operazione.
+            </p>
+            <div class="flex gap-3 justify-end">
+                <button id="btn-cancel-reset" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                    Annulla
+                </button>
+                <button id="btn-confirm-reset" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white transition">
+                    Sì, cancella tutto
+                </button>
+            </div>
+        </div>
+    </div>
 
+    <script>
         /**
          * Logica Applicazione Registro Voti & Calcolo Sufficienza
-         * Gestisce stato, salvataggio locale e sincronizzazione cloud tra dispositivi.
+         * Gestisce stato, salvataggio tramite Cookie del browser, calcoli matematici e rendering UI.
          */
 
         const COOKIE_NAME = 'libretto_scolastico_data';
         const STORAGE_KEY = 'libretto_scolastico_v1';
-        const BACKUP_STORAGE_KEY = 'libretto_scolastico_backup_v1';
-        const SYNC_CODE_STORAGE_KEY = 'libretto_scolastico_sync_code_v1';
         const COOKIE_DAYS = 365;
-
-        const appId = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'libretto-scolastico-default';
-        const hasFirebaseConfig = typeof __firebase_config !== 'undefined' && Boolean(__firebase_config);
-
-        let db = null;
-        let auth = null;
-        let currentUser = null;
-        let unsubscribeCloud = null;
-        let isApplyingCloudUpdate = false;
 
         // --- STATO DELL'APPLICAZIONE ---
         const DEFAULT_SUBJECTS = [
@@ -334,60 +268,12 @@
             { id: 'sub-7', name: 'Scienze', target: 6.0, grades: [] },
             { id: 'sub-8', name: 'Arte', target: 6.0, grades: [] },
             { id: 'sub-9', name: 'Informatica', target: 6.0, grades: [] },
-            { id: 'sub-10', name: 'Ed. Fisica', target: 6.0, grades: [] },
-            { id: 'sub-11', name: 'Ed. Civica', target: 6.0, grades: [] },
-            { id: 'sub-12', name: 'Religione', target: 6.0, grades: [] }
-        ];
-
-        const RELIGIONE_GRADES = [
-            { label: 'Moltissimo', value: 'Moltissimo', numeric: 10 },
-            { label: 'Molto', value: 'Molto', numeric: 9.5 },
-            { label: 'Ottimo', value: 'Ottimo', numeric: 9 },
-            { label: 'Distinto', value: 'Distinto', numeric: 8 },
-            { label: 'Buono', value: 'Buono', numeric: 7 },
-            { label: 'Sufficiente', value: 'Sufficiente', numeric: 6 },
-            { label: 'Insufficiente', value: 'Insufficiente', numeric: 5 }
-        ];
-
-        const GRADE_OPTIONS = [
-            { label: '10', value: '10' },
-            { label: '10- (9.75)', value: '10-' },
-            { label: '9.5', value: '9.5' },
-            { label: '9+ (9.25)', value: '9+' },
-            { label: '9', value: '9' },
-            { label: '9- (8.75)', value: '9-' },
-            { label: '8.5', value: '8.5' },
-            { label: '8+ (8.25)', value: '8+' },
-            { label: '8', value: '8' },
-            { label: '8- (7.75)', value: '8-' },
-            { label: '7.5', value: '7.5' },
-            { label: '7+ (7.25)', value: '7+' },
-            { label: '7', value: '7' },
-            { label: '7- (6.75)', value: '7-' },
-            { label: '6.5', value: '6.5' },
-            { label: '6+ (6.25)', value: '6+' },
-            { label: '6', value: '6' },
-            { label: '6- (5.75)', value: '6-' },
-            { label: '5.5', value: '5.5' },
-            { label: '5+ (5.25)', value: '5+' },
-            { label: '5', value: '5' },
-            { label: '5- (4.75)', value: '5-' },
-            { label: '4.5', value: '4.5' },
-            { label: '4+ (4.25)', value: '4+' },
-            { label: '4', value: '4' },
-            { label: '4- (3.75)', value: '4-' },
-            { label: '3.5', value: '3.5' },
-            { label: '3+ (3.25)', value: '3+' },
-            { label: '3', value: '3' },
-            { label: '2.5', value: '2.5' },
-            { label: '2', value: '2' },
-            { label: '1', value: '1' }
+            { id: 'sub-10', name: 'Ed. Fisica', target: 6.0, grades: [] }
         ];
 
         let state = {
             subjects: JSON.parse(JSON.stringify(DEFAULT_SUBJECTS)),
-            darkMode: false,
-            syncCode: ''
+            darkMode: false
         };
 
         // --- ELEMENTI DOM ---
@@ -395,12 +281,9 @@
         const emptyState = document.getElementById('empty-state');
         const addSubjectForm = document.getElementById('add-subject-form');
         const subjectNameInput = document.getElementById('subject-name-input');
-        const newSubjectPanel = document.getElementById('new-subject-panel');
-        const btnToggleNewSubject = document.getElementById('btn-toggle-new-subject');
-        const btnCloseNewSubject = document.getElementById('btn-close-new-subject');
         const quickAddGradeForm = document.getElementById('quick-add-grade-form');
         const quickGradeSubjectSelect = document.getElementById('quick-grade-subject');
-        const quickGradeValueSelect = document.getElementById('quick-grade-value');
+        const quickGradeValueInput = document.getElementById('quick-grade-value');
         const quickGradeTypeSelect = document.getElementById('quick-grade-type');
         const overallAvgEl = document.getElementById('overall-avg');
         const overallBadgeEl = document.getElementById('overall-badge');
@@ -408,181 +291,16 @@
         const countPassingEl = document.getElementById('count-passing');
         const countFailingEl = document.getElementById('count-failing');
         const totalGradesCountEl = document.getElementById('total-grades-count');
-        const syncModal = document.getElementById('sync-modal');
-        const currentSyncCodeEl = document.getElementById('current-sync-code');
-        const syncCodeInput = document.getElementById('sync-code-input');
 
         // --- INIZIALIZZAZIONE ---
-        async function init() {
+        function init() {
             if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
                 state.darkMode = true;
             }
             loadState();
-            ensureSyncCode();
-            populateQuickGradeOptions();
             applyTheme();
             render();
             setupEventListeners();
-            await initCloudSync();
-        }
-
-        function generateSyncCode() {
-            const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
-            let part1 = '';
-            let part2 = '';
-            for (let i = 0; i < 4; i++) {
-                part1 += chars[Math.floor(Math.random() * chars.length)];
-                part2 += chars[Math.floor(Math.random() * chars.length)];
-            }
-            return `lib-${part1}-${part2}`;
-        }
-
-        function sanitizeSyncCode(rawCode) {
-            return String(rawCode || '')
-                .trim()
-                .toLowerCase()
-                .replace(/[^a-z0-9-_]/g, '-')
-                .replace(/-+/g, '-')
-                .replace(/^-|-$/g, '')
-                .slice(0, 48);
-        }
-
-        function ensureSyncCode() {
-            let savedCode = '';
-            try {
-                savedCode = localStorage.getItem(SYNC_CODE_STORAGE_KEY) || '';
-            } catch (e) {}
-
-            const cleanSaved = sanitizeSyncCode(savedCode);
-            if (cleanSaved) {
-                state.syncCode = cleanSaved;
-            } else if (!state.syncCode) {
-                state.syncCode = generateSyncCode();
-            }
-
-            try {
-                localStorage.setItem(SYNC_CODE_STORAGE_KEY, state.syncCode);
-            } catch (e) {}
-
-            if (currentSyncCodeEl) {
-                currentSyncCodeEl.textContent = state.syncCode;
-            }
-        }
-
-        function getSyncDocRef() {
-            if (!db || !currentUser || !state.syncCode) return null;
-            return doc(db, 'artifacts', appId, 'public', 'data', 'shared_librettos', state.syncCode);
-        }
-
-        async function initCloudSync() {
-            if (!hasFirebaseConfig) {
-                updateSyncUI('saved');
-                return;
-            }
-
-            try {
-                const firebaseConfig = JSON.parse(__firebase_config);
-                const app = initializeApp(firebaseConfig);
-                auth = getAuth(app);
-                db = getFirestore(app);
-
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
-
-                currentUser = auth.currentUser;
-                subscribeToSyncCode();
-            } catch (e) {
-                updateSyncUI('saved');
-            }
-        }
-
-        function subscribeToSyncCode() {
-            if (unsubscribeCloud) {
-                unsubscribeCloud();
-                unsubscribeCloud = null;
-            }
-
-            const docRef = getSyncDocRef();
-            if (!docRef) return;
-
-            updateSyncUI('syncing');
-
-            unsubscribeCloud = onSnapshot(
-                docRef,
-                (snapshot) => {
-                    if (snapshot.exists()) {
-                        const data = snapshot.data();
-                        if (data && data.payload) {
-                            const currentSerialized = serializeCompact();
-                            if (data.payload !== currentSerialized) {
-                                isApplyingCloudUpdate = true;
-                                if (deserializeData(data.payload)) {
-                                    saveLocalOnly();
-                                    populateQuickGradeOptions();
-                                    applyTheme();
-                                    render();
-                                }
-                                isApplyingCloudUpdate = false;
-                            }
-                        }
-                    } else if (currentUser) {
-                        pushStateToCloud();
-                    }
-                    updateSyncUI('synced');
-                },
-                () => {
-                    updateSyncUI('saved');
-                }
-            );
-        }
-
-        async function pushStateToCloud() {
-            const docRef = getSyncDocRef();
-            if (!docRef || !currentUser || isApplyingCloudUpdate) return;
-
-            try {
-                updateSyncUI('syncing');
-                await setDoc(docRef, {
-                    payload: serializeCompact(),
-                    ownerUid: currentUser.uid,
-                    updatedAt: Date.now()
-                }, { merge: true });
-                updateSyncUI('synced');
-            } catch (e) {
-                updateSyncUI('saved');
-            }
-        }
-
-        async function setSyncCode(newRawCode) {
-            const cleaned = sanitizeSyncCode(newRawCode);
-            if (!cleaned || cleaned.length < 4) {
-                showToast('Inserisci un codice di almeno 4 caratteri', 'error');
-                return;
-            }
-
-            state.syncCode = cleaned;
-            try {
-                localStorage.setItem(SYNC_CODE_STORAGE_KEY, state.syncCode);
-            } catch (e) {}
-
-            if (currentSyncCodeEl) {
-                currentSyncCodeEl.textContent = state.syncCode;
-            }
-            if (syncCodeInput) {
-                syncCodeInput.value = '';
-            }
-
-            if (db && currentUser) {
-                subscribeToSyncCode();
-                await pushStateToCloud();
-                showToast(`Dispositivo collegato al codice "${state.syncCode}"`, 'success');
-            } else {
-                saveLocalOnly();
-                showToast(`Codice "${state.syncCode}" salvato sul dispositivo`, 'info');
-            }
         }
 
         // --- GESTIONE SALVATAGGIO IBRIDO (LocalStorage + Cookie Compatti) ---
@@ -591,6 +309,7 @@
                 const date = new Date();
                 date.setTime(date.getTime() + (days * 24 * 60 * 60 * 1000));
                 const expires = "; expires=" + date.toUTCString();
+                // Aggiunge SameSite=None; Secure se in HTTPS (es. iframe), altrimenti Lax
                 const isHttps = window.location.protocol === 'https:';
                 const sameSite = isHttps ? "; SameSite=None; Secure" : "; SameSite=Lax";
                 document.cookie = name + "=" + encodeURIComponent(value) + expires + "; path=/" + sameSite;
@@ -612,6 +331,7 @@
             return null;
         }
 
+        // Comprime i dati per farli entrare facilmente anche dentro il limite di 4KB dei cookie
         function serializeCompact() {
             return JSON.stringify({
                 d: state.darkMode ? 1 : 0,
@@ -619,13 +339,14 @@
                     sub.id,
                     sub.name,
                     sub.target,
-                    sub.grades.map(g => [g.value, g.type === 'Orale' ? 'O' : 'S', g.display || ''])
+                    sub.grades.map(g => [g.value, g.type === 'Orale' ? 'O' : 'S'])
                 ])
             });
         }
 
         function deserializeData(raw) {
             const parsed = JSON.parse(raw);
+            // Formato compatto
             if (parsed && Array.isArray(parsed.s)) {
                 state.darkMode = parsed.d === 1;
                 state.subjects = parsed.s.map(item => ({
@@ -635,12 +356,13 @@
                     grades: (item[3] || []).map((g, idx) => ({
                         id: `${item[0]}-g-${idx}-${Math.random().toString(36).substr(2, 4)}`,
                         value: g[0],
-                        display: g[2] ? g[2] : formatGradeBadge(g[0], item[1]),
+                        display: formatGradeBadge(g[0]),
                         type: g[1] === 'O' ? 'Orale' : 'Scritto'
                     }))
                 }));
                 return true;
             }
+            // Formato standard / backup JSON
             if (parsed && Array.isArray(parsed.subjects)) {
                 state.subjects = parsed.subjects.map(s => ({
                     ...s,
@@ -660,13 +382,7 @@
             const text = document.getElementById('sync-text');
             if (!icon || !text) return;
 
-            if (status === 'synced') {
-                icon.className = 'ph-fill ph-cloud-check text-emerald-500 text-base';
-                text.textContent = 'Sincronizzato';
-            } else if (status === 'syncing') {
-                icon.className = 'ph-bold ph-arrows-clockwise text-indigo-500 text-base animate-spin';
-                text.textContent = 'Sincronizzazione...';
-            } else if (status === 'saved') {
+            if (status === 'saved') {
                 icon.className = 'ph-fill ph-check-circle text-emerald-500 text-base';
                 text.textContent = 'Salvato in locale';
             } else if (status === 'error') {
@@ -677,13 +393,15 @@
 
         function loadState() {
             let loaded = false;
+            // 1. Prova prima da localStorage (funziona sempre anche su file:// e non ha limite di 4KB)
             try {
-                const localRaw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(BACKUP_STORAGE_KEY);
+                const localRaw = localStorage.getItem(STORAGE_KEY);
                 if (localRaw && deserializeData(localRaw)) {
                     loaded = true;
                 }
             } catch (e) {}
 
+            // 2. Fallback sui Cookie se localStorage è vuoto
             if (!loaded) {
                 const cookieRaw = getCookie(COOKIE_NAME);
                 if (cookieRaw) {
@@ -698,42 +416,29 @@
             if (loaded) {
                 updateSyncUI('saved');
             } else {
-                saveLocalOnly();
+                saveState();
             }
         }
 
-        function saveLocalOnly() {
+        function saveState() {
             const compactPayload = serializeCompact();
             let savedOk = false;
 
+            // Salva in localStorage (persistente su file:// e browser)
             try {
                 localStorage.setItem(STORAGE_KEY, compactPayload);
-                localStorage.setItem(BACKUP_STORAGE_KEY, compactPayload);
                 if (localStorage.getItem(STORAGE_KEY) !== null) {
                     savedOk = true;
                 }
             } catch (e) {}
 
+            // Salva anche nei Cookie (formato ultra-compatto sotto i 4KB)
             setCookie(COOKIE_NAME, compactPayload, COOKIE_DAYS);
             if (getCookie(COOKIE_NAME) !== null) {
                 savedOk = true;
             }
 
-            if (!savedOk) {
-                updateSyncUI('error');
-            }
-            return savedOk;
-        }
-
-        function saveState() {
-            const savedOk = saveLocalOnly();
-            if (savedOk && !isApplyingCloudUpdate) {
-                if (db && currentUser) {
-                    pushStateToCloud();
-                } else {
-                    updateSyncUI('saved');
-                }
-            }
+            updateSyncUI(savedOk ? 'saved' : 'error');
         }
 
         function exportBackup() {
@@ -818,54 +523,13 @@
 
         // --- LOGICA MATEMATICA DI CALCOLO ---
 
-        function isReligioneSubject(subjectOrName) {
-            const name = typeof subjectOrName === 'string'
-                ? subjectOrName
-                : (subjectOrName && subjectOrName.name ? subjectOrName.name : '');
-            return name.trim().toLowerCase().includes('religione');
-        }
-
-        function getGradeOptionsHtml(selectedValue = '6', subject = null) {
-            const options = isReligioneSubject(subject)
-                ? RELIGIONE_GRADES.map(r => ({ label: r.label, value: r.value }))
-                : GRADE_OPTIONS;
-
-            const normalizedSelected = String(selectedValue);
-            const hasSelected = options.some(opt => opt.value === normalizedSelected);
-            const effectiveSelected = hasSelected ? normalizedSelected : (options[0] ? options[0].value : '');
-
-            return options.map(opt =>
-                `<option value="${escapeHtml(opt.value)}" ${opt.value === effectiveSelected ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`
-            ).join('');
-        }
-
-        function populateQuickGradeOptions() {
-            if (!quickGradeValueSelect) return;
-
-            const selectedSubjectId = quickGradeSubjectSelect ? quickGradeSubjectSelect.value : '';
-            const selectedSubject = state.subjects.find(s => s.id === selectedSubjectId) || null;
-            const prevValue = quickGradeValueSelect.value;
-
-            if (!selectedSubject) {
-                quickGradeValueSelect.innerHTML = getGradeOptionsHtml('6', null);
-                quickGradeValueSelect.disabled = true;
-                return;
-            }
-
-            quickGradeValueSelect.disabled = false;
-            const defaultVal = isReligioneSubject(selectedSubject) ? 'Ottimo' : '6';
-            quickGradeValueSelect.innerHTML = getGradeOptionsHtml(prevValue || defaultVal, selectedSubject);
-        }
-
-        function parseItalianGrade(input, subject = null) {
-            let clean = String(input).trim();
-            const relMatch = RELIGIONE_GRADES.find(r => r.value.toLowerCase() === clean.toLowerCase());
-            if (relMatch) {
-                return relMatch.numeric;
-            }
-
-            clean = clean.replace(',', '.');
+        /**
+         * Converte stringhe come "6+", "6-", "6.5", "6,5", "6/7" in valori numerici standard italiani.
+         */
+        function parseItalianGrade(input) {
+            let clean = input.trim().replace(',', '.');
             
+            // Gestione formato mezzo voto tipo "6/7" -> 6.5
             if (clean.includes('/')) {
                 const parts = clean.split('/');
                 if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
@@ -873,6 +537,7 @@
                 }
             }
 
+            // Gestione "+" (es. 6+ = 6.25) e "-" (es. 6- = 5.75)
             if (clean.endsWith('+')) {
                 const base = parseFloat(clean.slice(0, -1));
                 return isNaN(base) ? NaN : base + 0.25;
@@ -885,11 +550,10 @@
             return parseFloat(clean);
         }
 
-        function formatGradeBadge(val, subject = null) {
-            if (isReligioneSubject(subject)) {
-                const relMatch = RELIGIONE_GRADES.find(r => Math.abs(r.numeric - val) < 0.01);
-                if (relMatch) return relMatch.label;
-            }
+        /**
+         * Formatta un voto numerico per mostrarlo in modo leggibile (es. 6.25 -> 6+, 5.75 -> 6-, 6.5 -> 6.5)
+         */
+        function formatGradeBadge(val) {
             const decimal = val % 1;
             const base = Math.floor(val);
             if (Math.abs(decimal - 0.25) < 0.01) return `${base}+`;
@@ -898,22 +562,19 @@
             return Number.isInteger(val) ? val.toString() : val.toFixed(2);
         }
 
-        function formatReligioneJudgment(avg) {
-            if (avg >= 9.75) return 'Moltissimo';
-            if (avg >= 9.25) return 'Molto';
-            if (avg >= 8.5) return 'Ottimo';
-            if (avg >= 7.5) return 'Distinto';
-            if (avg >= 6.5) return 'Buono';
-            if (avg >= 6.0) return 'Sufficiente';
-            return 'Insufficiente';
-        }
-
+        /**
+         * Calcola la media di un array di voti
+         */
         function calculateAverage(grades) {
             if (!grades || grades.length === 0) return null;
             const sum = grades.reduce((acc, g) => acc + g.value, 0);
             return sum / grades.length;
         }
 
+        /**
+         * Calcola quanto bisogna prendere per raggiungere o superare il target.
+         * Formula: (Sum + X) / (N + 1) >= Target  =>  X >= Target * (N + 1) - Sum
+         */
         function calculateNeededForTarget(grades, target) {
             if (!grades || grades.length === 0) {
                 return { status: 'empty', needed: target, count: 1 };
@@ -923,7 +584,9 @@
             const n = grades.length;
             const currentAvg = sum / n;
 
+            // Se la media è già >= target
             if (currentAvg >= target) {
+                // Calcola anche il voto minimo per NON scendere sotto il target al prossimo voto
                 const minToKeep = target * (n + 1) - sum;
                 return {
                     status: 'above',
@@ -932,6 +595,7 @@
                 };
             }
 
+            // Calcola quanto serve con 1 solo voto
             const neededOne = target * (n + 1) - sum;
 
             if (neededOne <= 10) {
@@ -941,6 +605,8 @@
                     count: 1
                 };
             } else {
+                // Se con 1 voto serve più di 10, calcola quanti voti servono (es. prendendo 8 o 9 o 10)
+                // Trova il numero minimo k di voti <= 10 necessari: (sum + 10*k)/(n+k) >= target => k >= (target*n - sum)/(10 - target)
                 const k = Math.ceil((target * n - sum) / (10 - target));
                 const avgNeededPerGrade = (target * (n + k) - sum) / k;
                 return {
@@ -958,6 +624,7 @@
             const trimmed = name.trim();
             if (!trimmed) return;
 
+            // Evita duplicati esatti
             if (state.subjects.some(s => s.name.toLowerCase() === trimmed.toLowerCase())) {
                 showToast('Questa materia esiste già!', 'error');
                 return;
@@ -1022,24 +689,20 @@
         }
 
         function addGrade(subjectId, rawValue, type = 'Scritto') {
-            const subject = state.subjects.find(s => s.id === subjectId);
-            if (!subject) return false;
-
-            const numericVal = parseItalianGrade(rawValue, subject);
+            const numericVal = parseItalianGrade(rawValue);
 
             if (isNaN(numericVal) || numericVal < 1 || numericVal > 10) {
-                showToast('Seleziona un voto valido', 'error');
+                showToast('Inserisci un voto valido tra 1 e 10 (es. 6.5, 7+, 6-)', 'error');
                 return false;
             }
 
-            const relMatch = isReligioneSubject(subject)
-                ? RELIGIONE_GRADES.find(r => r.value.toLowerCase() === String(rawValue).trim().toLowerCase())
-                : null;
+            const subject = state.subjects.find(s => s.id === subjectId);
+            if (!subject) return false;
 
             subject.grades.push({
                 id: Date.now().toString() + Math.random().toString(36).substr(2, 5),
                 value: numericVal,
-                display: relMatch ? relMatch.label : formatGradeBadge(numericVal, subject),
+                display: formatGradeBadge(numericVal),
                 type: type,
                 date: new Date().toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })
             });
@@ -1116,12 +779,11 @@
             if (clean.includes('inglese') || clean.includes('francese') || clean.includes('spagnolo') || clean.includes('tedesco') || clean.includes('lingue')) return '🌍';
             if (clean.includes('storia') || clean.includes('geo')) return '🏛️';
             if (clean.includes('filosofia')) return '🤔';
-            if (clean.includes('ed. fisica') || clean.includes('ed fisica') || clean.includes('educazione fisica') || clean.includes('motorie') || clean.includes('sport')) return '⚽';
-            if (clean.includes('ed. civica') || clean.includes('ed civica') || clean.includes('educazione civica') || clean.includes('cittadinanza')) return '🏛️';
             if (clean.includes('fisica')) return '⚛️';
             if (clean.includes('scienze') || clean.includes('biologia') || clean.includes('chimica')) return '🔬';
             if (clean.includes('arte') || clean.includes('disegno') || clean.includes('storia dell\'arte')) return '🎨';
             if (clean.includes('informatica') || clean.includes('tecnologia')) return '💻';
+            if (clean.includes('ed. fisica') || clean.includes('educazione fisica') || clean.includes('motorie') || clean.includes('sport')) return '⚽';
             if (clean.includes('musica')) return '🎵';
             if (clean.includes('diritto') || clean.includes('economia')) return '⚖️';
             if (clean.includes('religione')) return '🕊️';
@@ -1138,7 +800,6 @@
                 quickGradeSubjectSelect.innerHTML = `<option value="">Nessuna materia disponibile</option>`;
                 quickGradeSubjectSelect.disabled = true;
                 if (submitBtn) submitBtn.disabled = true;
-                populateQuickGradeOptions();
                 return;
             }
 
@@ -1152,12 +813,12 @@
             if (previousValue && state.subjects.some(sub => sub.id === previousValue)) {
                 quickGradeSubjectSelect.value = previousValue;
             }
-            populateQuickGradeOptions();
         }
 
         function render() {
             syncQuickGradeSubjectSelect();
 
+            // Gestione stato vuoto
             if (state.subjects.length === 0) {
                 subjectsContainer.innerHTML = '';
                 subjectsContainer.classList.add('hidden');
@@ -1172,10 +833,6 @@
         }
 
         function updateDashboardStats() {
-            if (!countPassingEl || !countFailingEl || !totalGradesCountEl || !overallAvgEl || !overallBadgeEl || !overallSubtextEl) {
-                return;
-            }
-
             const baseSufficiency = 6.0;
             let allGrades = [];
             let passingSubjects = 0;
@@ -1194,6 +851,7 @@
             countFailingEl.textContent = failingSubjects;
             totalGradesCountEl.textContent = `${allGrades.length} vot${allGrades.length === 1 ? 'o' : 'i'} registrat${allGrades.length === 1 ? 'o' : 'i'} in ${state.subjects.length} materi${state.subjects.length === 1 ? 'a' : 'e'}`;
 
+            // Calcolo media generale (media delle medie delle materie con voti, standard scolastico italiano)
             const subjectsWithGrades = state.subjects.filter(s => s.grades.length > 0);
             
             if (subjectsWithGrades.length === 0) {
@@ -1204,6 +862,7 @@
                 return;
             }
 
+            // Media delle medie delle materie
             const sumOfAverages = subjectsWithGrades.reduce((acc, s) => acc + calculateAverage(s.grades), 0);
             const overallAvg = sumOfAverages / subjectsWithGrades.length;
 
@@ -1224,11 +883,11 @@
             subjectsContainer.innerHTML = '';
 
             state.subjects.forEach(subject => {
-                const isReligione = isReligioneSubject(subject);
                 const target = typeof subject.target === 'number' ? subject.target : 6.0;
                 const avg = calculateAverage(subject.grades);
                 const calc = calculateNeededForTarget(subject.grades, target);
                 
+                // Determina colori stato materia
                 let avgColorClass = 'text-slate-400';
                 let borderTopClass = 'border-t-slate-300 dark:border-t-slate-700';
 
@@ -1245,16 +904,9 @@
                     }
                 }
 
+                // Costruisci messaggio "Cosa serve per andare sopra al 6 (target)"
                 let adviceHtml = '';
-                if (isReligione) {
-                    const judgmentText = avg !== null ? formatReligioneJudgment(avg) : 'Nessun giudizio';
-                    adviceHtml = `
-                        <div class="flex items-center gap-2 text-xs text-indigo-800 dark:text-indigo-300 bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200/60 dark:border-indigo-900/50 p-3 rounded-xl">
-                            <i class="ph-fill ph-sparkle text-base text-indigo-600 dark:text-indigo-400 shrink-0"></i>
-                            <span>Giudizio complessivo: <strong>${judgmentText}</strong></span>
-                        </div>
-                    `;
-                } else if (calc.status === 'empty') {
+                if (calc.status === 'empty') {
                     adviceHtml = `
                         <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950/60 p-3 rounded-xl">
                             <i class="ph ph-info text-base text-blue-500 shrink-0"></i>
@@ -1272,6 +924,7 @@
                         </div>
                     `;
                 } else if (calc.status === 'achievable_one') {
+                    // Aggiungiamo un piccolo margine (+0.05) se l'utente chiede "sopra al 6" strettamente, ma mostriamo il voto esatto per il target
                     const toBeatTarget = Math.min(10, calc.needed);
                     adviceHtml = `
                         <div class="flex items-start gap-2.5 text-xs text-blue-900 dark:text-blue-200 bg-blue-50/90 dark:bg-blue-950/40 border border-blue-200/60 dark:border-blue-900/50 p-3 rounded-xl">
@@ -1294,6 +947,7 @@
                     `;
                 }
 
+                // Costruisci lista badge voti
                 const gradesListHtml = subject.grades.length === 0 
                     ? `<p class="text-xs text-slate-400 italic py-2">Nessun voto registrato</p>`
                     : subject.grades.map(g => {
@@ -1308,8 +962,8 @@
 
                         return `
                             <div class="group inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold ${badgeColor} transition">
-                                <span>${escapeHtml(g.display)}</span>
-                                ${isReligione ? '' : `<span class="text-[11px] font-bold opacity-80">${Number.isInteger(g.value) ? g.value : g.value.toFixed(2)}</span>`}
+                                <span>${g.display}</span>
+                                <span class="text-[11px] font-bold opacity-80">${Number.isInteger(g.value) ? g.value : g.value.toFixed(2)}</span>
                                 <span class="text-[10px] font-normal opacity-60">${g.type.charAt(0)}</span>
                                 <button onclick="deleteGrade('${subject.id}', '${g.id}')" title="Rimuovi voto" class="opacity-40 group-hover:opacity-100 hover:text-rose-600 transition ml-0.5">
                                     <i class="ph-bold ph-x"></i>
@@ -1318,16 +972,13 @@
                         `;
                     }).join('');
 
+                // Opzioni selettore obiettivo per singola materia
                 const targetOptions = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
                 const targetOptionsHtml = targetOptions.map(val => 
                     `<option value="${val}" ${Math.abs(target - val) < 0.01 ? 'selected' : ''}>${val.toFixed(1)}</option>`
                 ).join('');
 
-                const avgDisplayText = avg === null
-                    ? '--'
-                    : (isReligione ? formatReligioneJudgment(avg) : avg.toFixed(2));
-                const avgFontSizeClass = isReligione && avg !== null ? 'text-lg' : 'text-2xl';
-
+                // Crea elemento Card
                 const card = document.createElement('div');
                 card.className = `bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 border-t-4 ${borderTopClass} shadow-sm flex flex-col justify-between p-5 animate-fade-in`;
                 const subjectEmoji = getSubjectEmoji(subject.name);
@@ -1359,8 +1010,8 @@
                             </div>
                             <div class="flex items-center gap-2">
                                 <div class="text-right">
-                                    <span class="text-[10px] uppercase tracking-wider text-slate-400 block">${isReligione ? 'Giudizio' : 'Media'}</span>
-                                    <span class="${avgFontSizeClass} font-extrabold ${avgColorClass}">${avgDisplayText}</span>
+                                    <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Media</span>
+                                    <span class="text-2xl font-extrabold ${avgColorClass}">${avg !== null ? avg.toFixed(2) : '--'}</span>
                                 </div>
                                 <button onclick="deleteSubject('${subject.id}')" title="Elimina materia" class="text-slate-400 hover:text-rose-500 transition p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
                                     <i class="ph ph-trash text-lg"></i>
@@ -1368,7 +1019,6 @@
                             </div>
                         </div>
 
-                        ${isReligione ? '' : `
                         <!-- Selettore Obiettivo Singola Materia -->
                         <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-950/70 border border-slate-200/60 dark:border-slate-800/80 rounded-xl px-3 py-1.5 mb-3">
                             <span class="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
@@ -1379,7 +1029,6 @@
                                 ${targetOptionsHtml}
                             </select>
                         </div>
-                        `}
 
                         <!-- Box Consiglio Obiettivo -->
                         <div class="mb-4">
@@ -1396,10 +1045,8 @@
 
                     <!-- Form Aggiunta Rapida Voto -->
                     <form onsubmit="handleAddGradeSubmit(event, '${subject.id}')" class="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex gap-2">
-                        <select name="gradeValue" aria-label="Seleziona voto" required
+                        <input type="text" name="gradeValue" placeholder="Voto (es. 6.5, 7+)" required
                             class="w-full min-w-0 px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
-                            ${getGradeOptionsHtml(isReligione ? 'Ottimo' : '6', subject)}
-                        </select>
                         <select name="gradeType" class="px-2 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-600 dark:text-slate-300 focus:outline-none">
                             <option value="Scritto">Scritto</option>
                             <option value="Orale">Orale</option>
@@ -1461,154 +1108,82 @@
         function handleAddGradeSubmit(event, subjectId) {
             event.preventDefault();
             const form = event.target;
-            const select = form.elements['gradeValue'];
+            const input = form.elements['gradeValue'];
             const typeSelect = form.elements['gradeType'];
             
-            addGrade(subjectId, select.value, typeSelect.value);
+            if (addGrade(subjectId, input.value, typeSelect.value)) {
+                input.value = '';
+            }
         }
 
         function setupEventListeners() {
-            const safeOn = (elementOrId, eventName, handler) => {
-                const el = typeof elementOrId === 'string'
-                    ? document.getElementById(elementOrId)
-                    : elementOrId;
-                if (el && typeof el.addEventListener === 'function') {
-                    el.addEventListener(eventName, handler);
-                }
-            };
-
-            const openSyncModal = () => {
-                if (!syncModal) return;
-                ensureSyncCode();
-                syncModal.classList.remove('hidden');
-                syncModal.classList.add('flex');
-                if (syncCodeInput) syncCodeInput.focus();
-            };
-
-            const closeSyncModal = () => {
-                if (!syncModal) return;
-                syncModal.classList.add('hidden');
-                syncModal.classList.remove('flex');
-            };
-
-            safeOn('btn-sync', 'click', openSyncModal);
-            safeOn('btn-close-sync', 'click', closeSyncModal);
-
-            safeOn(syncModal, 'click', (e) => {
-                if (e.target === syncModal) closeSyncModal();
-            });
-
-            safeOn('btn-copy-sync-code', 'click', () => {
-                const code = state.syncCode || '';
-                if (!code) return;
-                const tempInput = document.createElement('input');
-                tempInput.value = code;
-                document.body.appendChild(tempInput);
-                tempInput.select();
-                try {
-                    document.execCommand('copy');
-                    showToast('Codice copiato negli appunti!', 'success');
-                } catch (e) {
-                    showToast('Seleziona e copia il codice manualmente', 'info');
-                }
-                document.body.removeChild(tempInput);
-            });
-
-            safeOn('btn-generate-sync-code', 'click', () => {
-                if (!syncCodeInput) return;
-                syncCodeInput.value = generateSyncCode();
-                syncCodeInput.focus();
-            });
-
-            safeOn('sync-code-form', 'submit', async (e) => {
+            // Aggiunta materia
+            addSubjectForm.addEventListener('submit', (e) => {
                 e.preventDefault();
-                if (!syncCodeInput) return;
-                await setSyncCode(syncCodeInput.value);
-                closeSyncModal();
-            });
-
-            const toggleNewSubjectPanel = (forceOpen = null) => {
-                if (!newSubjectPanel) return;
-                const shouldOpen = forceOpen !== null ? forceOpen : newSubjectPanel.classList.contains('hidden');
-                if (shouldOpen) {
-                    newSubjectPanel.classList.remove('hidden');
-                    if (btnToggleNewSubject) btnToggleNewSubject.setAttribute('aria-expanded', 'true');
-                    if (subjectNameInput) subjectNameInput.focus();
-                } else {
-                    newSubjectPanel.classList.add('hidden');
-                    if (btnToggleNewSubject) btnToggleNewSubject.setAttribute('aria-expanded', 'false');
-                }
-            };
-
-            safeOn(btnToggleNewSubject, 'click', () => toggleNewSubjectPanel());
-            safeOn(btnCloseNewSubject, 'click', () => toggleNewSubjectPanel(false));
-
-            safeOn(addSubjectForm, 'submit', (e) => {
-                e.preventDefault();
-                if (!subjectNameInput) return;
                 addSubject(subjectNameInput.value);
                 subjectNameInput.value = '';
-                toggleNewSubjectPanel(false);
             });
 
-            safeOn(quickGradeSubjectSelect, 'change', populateQuickGradeOptions);
+            // Aggiunta rapida voto direttamente da cima pagina
+            if (quickAddGradeForm) {
+                quickAddGradeForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const selectedSubjectId = quickGradeSubjectSelect.value;
+                    if (!selectedSubjectId) {
+                        showToast('Aggiungi prima una materia', 'error');
+                        return;
+                    }
+                    if (addGrade(selectedSubjectId, quickGradeValueInput.value, quickGradeTypeSelect.value)) {
+                        quickGradeValueInput.value = '';
+                        quickGradeValueInput.focus();
+                    }
+                });
+            }
 
-            safeOn(quickAddGradeForm, 'submit', (e) => {
-                e.preventDefault();
-                if (!quickGradeSubjectSelect || !quickGradeValueSelect || !quickGradeTypeSelect) return;
-                const selectedSubjectId = quickGradeSubjectSelect.value;
-                if (!selectedSubjectId) {
-                    showToast('Aggiungi prima una materia', 'error');
-                    return;
-                }
-                addGrade(selectedSubjectId, quickGradeValueSelect.value, quickGradeTypeSelect.value);
-            });
-
-            safeOn('btn-theme', 'click', () => {
+            // Toggle tema
+            document.getElementById('btn-theme').addEventListener('click', () => {
                 state.darkMode = !state.darkMode;
                 saveState();
                 applyTheme();
             });
 
-            safeOn('btn-export', 'click', exportBackup);
+            // Carica dati demo
+            document.getElementById('btn-demo').addEventListener('click', loadDemoData);
+            document.getElementById('btn-empty-demo').addEventListener('click', loadDemoData);
 
+            // Esporta / Importa Backup
+            document.getElementById('btn-export').addEventListener('click', exportBackup);
             const importInput = document.getElementById('import-file-input');
-            safeOn('btn-import', 'click', () => {
-                if (importInput) importInput.click();
-            });
-            safeOn(importInput, 'change', importBackup);
+            document.getElementById('btn-import').addEventListener('click', () => importInput.click());
+            importInput.addEventListener('change', importBackup);
 
+            // Modale conferma reset
             const confirmModal = document.getElementById('confirm-modal');
-            safeOn('btn-reset', 'click', () => {
+            document.getElementById('btn-reset').addEventListener('click', () => {
                 if (state.subjects.length === 0) {
                     showToast('Non ci sono dati da cancellare', 'info');
                     return;
                 }
-                if (confirmModal) {
-                    confirmModal.classList.remove('hidden');
-                    confirmModal.classList.add('flex');
-                }
+                confirmModal.classList.remove('hidden');
+                confirmModal.classList.add('flex');
             });
 
-            safeOn('btn-cancel-reset', 'click', () => {
-                if (confirmModal) {
-                    confirmModal.classList.add('hidden');
-                    confirmModal.classList.remove('flex');
-                }
+            document.getElementById('btn-cancel-reset').addEventListener('click', () => {
+                confirmModal.classList.add('hidden');
+                confirmModal.classList.remove('flex');
             });
 
-            safeOn('btn-confirm-reset', 'click', () => {
+            document.getElementById('btn-confirm-reset').addEventListener('click', () => {
                 state.subjects = JSON.parse(JSON.stringify(DEFAULT_SUBJECTS));
                 saveState();
                 render();
-                if (confirmModal) {
-                    confirmModal.classList.add('hidden');
-                    confirmModal.classList.remove('flex');
-                }
+                confirmModal.classList.add('hidden');
+                confirmModal.classList.remove('flex');
                 showToast('Voti cancellati e materie ripristinate', 'info');
             });
         }
 
+        // Utility sicurezza XSS
         function escapeHtml(unsafe) {
             return unsafe
                 .replace(/&/g, "&amp;")
@@ -1618,6 +1193,7 @@
                 .replace(/'/g, "&#039;");
         }
 
+        // Esponi funzioni nel contesto globale per gli handler inline HTML
         window.deleteSubject = deleteSubject;
         window.deleteGrade = deleteGrade;
         window.updateSubjectTarget = updateSubjectTarget;
@@ -1627,6 +1203,7 @@
         window.handleRenameKeydown = handleRenameKeydown;
         window.handleAddGradeSubmit = handleAddGradeSubmit;
 
+        // Avvio al caricamento del DOM
         window.addEventListener('DOMContentLoaded', init);
     </script>
 </body>
