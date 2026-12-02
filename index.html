@@ -30,6 +30,12 @@
             margin: 0;
             pointer-events: none;
         }
+        /* Previene lo sbordamento del contenuto intrinseco degli input data su iOS/Android */
+        input[type="date"] {
+            max-width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
+        }
         /* Custom scrollbar */
         ::-webkit-scrollbar {
             width: 6px;
@@ -96,6 +102,12 @@
                 <button type="button" id="btn-sync" title="Sincronizza tra telefono e computer" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-sm text-sm font-medium flex items-center gap-1.5">
                     <i class="ph ph-cloud-arrow-up text-lg text-indigo-600 dark:text-indigo-400"></i>
                     <span class="hidden lg:inline">Sincronizza</span>
+                </button>
+
+                <!-- Pulsante Ricarica Pagina -->
+                <button type="button" id="btn-reload" title="Ricarica pagina" aria-label="Ricarica pagina" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-sm text-sm font-medium flex items-center gap-1.5">
+                    <i class="ph ph-arrow-clockwise text-lg text-sky-600 dark:text-sky-400"></i>
+                    <span class="hidden lg:inline">Ricarica</span>
                 </button>
 
                 <!-- Pulsanti Backup Export / Import -->
@@ -212,13 +224,13 @@
                         <option value="Orale">Orale</option>
                     </select>
 
-                    <!-- Selettore Data con pulsante calendario a destra, ben contenuto nel riquadro -->
-                    <div class="flex items-center w-full max-w-full min-w-0 xl:w-44 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-blue-500 transition">
+                    <!-- Selettore Data compatto per tutte le materie, ben contenuto nel riquadro su mobile -->
+                    <div class="flex items-center w-36 sm:w-40 max-w-full min-w-0 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-blue-500 transition">
                         <input type="date" id="quick-grade-date" aria-label="Data voto"
-                            class="has-custom-picker flex-1 min-w-0 w-full px-3 py-2.5 bg-transparent text-sm text-slate-600 dark:text-slate-300 focus:outline-none">
+                            class="has-custom-picker flex-1 min-w-0 w-full px-2.5 py-2 bg-transparent text-xs text-slate-600 dark:text-slate-300 focus:outline-none">
                         <button type="button" onclick="openDatePicker('quick-grade-date')" title="Apri calendario" aria-label="Apri calendario"
-                            class="px-2.5 py-2.5 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-900 transition shrink-0 flex items-center justify-center border-l border-slate-200/70 dark:border-slate-800/80">
-                            <i class="ph-bold ph-calendar-blank text-base"></i>
+                            class="px-2 py-2 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-900 transition shrink-0 flex items-center justify-center border-l border-slate-200/70 dark:border-slate-800/80">
+                            <i class="ph-bold ph-calendar-blank text-sm"></i>
                         </button>
                     </div>
                 </div>
@@ -1698,23 +1710,17 @@
 
                     <!-- Form Aggiunta Rapida Voto -->
                     <form onsubmit="handleAddGradeSubmit(event, '${subject.id}')" class="pt-3 border-t border-slate-100 dark:border-slate-800/80 space-y-2">
-                        <div class="flex flex-wrap sm:flex-nowrap gap-2 min-w-0">
+                        <div class="flex items-center gap-1.5 min-w-0">
                             <select name="gradeValue" aria-label="Seleziona voto" required
-                                class="flex-1 min-w-0 px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                class="flex-1 min-w-0 px-2.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500">
                                 ${getGradeOptionsHtml(isReligione ? 'Ottimo' : '6', subject)}
                             </select>
-                            <select name="gradeType" aria-label="Tipo prova" class="px-2.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 focus:outline-none shrink-0">
+                            <select name="gradeType" aria-label="Tipo prova" class="px-2 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 focus:outline-none shrink-0">
                                 <option value="Scritto">Scritto</option>
                                 <option value="Orale">Orale</option>
                             </select>
-                            <div class="flex items-center flex-1 sm:flex-initial min-w-0 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-blue-500">
-                                <input id="${cardDateInputId}" type="date" name="gradeDate" value="${getTodayIsoDate()}" aria-label="Data voto"
-                                    class="has-custom-picker flex-1 min-w-0 px-2.5 py-2 bg-transparent text-xs text-slate-600 dark:text-slate-300 focus:outline-none">
-                                <button type="button" onclick="openDatePicker('${cardDateInputId}')" title="Apri calendario" aria-label="Apri calendario"
-                                    class="px-2 py-2 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-900 transition shrink-0 flex items-center justify-center border-l border-slate-200/70 dark:border-slate-800/80">
-                                    <i class="ph-bold ph-calendar-blank text-sm"></i>
-                                </button>
-                            </div>
+                            <input type="date" name="gradeDate" value="${getTodayIsoDate()}" aria-label="Data voto"
+                                class="w-28 sm:w-32 max-w-[32%] min-w-0 px-2 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-[11px] text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 shrink">
                         </div>
                         <button type="submit" class="w-full py-2.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.99] text-white rounded-xl text-xs font-bold tracking-wide transition shadow-md shadow-blue-600/25 ring-1 ring-inset ring-white/20 flex items-center justify-center gap-1.5">
                             <i class="ph-bold ph-plus-circle text-base"></i>
@@ -1806,6 +1812,10 @@
 
             safeOn('btn-sync', 'click', openSyncModal);
             safeOn('btn-close-sync', 'click', closeSyncModal);
+
+            safeOn('btn-reload', 'click', () => {
+                window.location.reload();
+            });
 
             safeOn(syncModal, 'click', (e) => {
                 if (e.target === syncModal) closeSyncModal();
