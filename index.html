@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registro Voti & Calcolo Sufficienza</title>
+    <!-- Caricamento Tailwind CSS per lo styling moderno e responsive -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Caricamento Google Font: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Caricamento Phosphor Icons per icone pulite -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Animazioni fluide per l'aggiunta/rimozione elementi */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #475569;
+        }
+    </style>
+    <script>
+        // Configurazione Tailwind per supportare dark mode basato su classe o sistema
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 selection:bg-blue-500 selection:text-white">
+
+    <!-- Container Principale -->
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- Header e Controlli Tema/Dati -->
+        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shadow-lg shadow-blue-500/20">
+                    <i class="ph-bold ph-graduation-cap text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-slate-900 to-slate-600 dark:from-white dark:to-slate-400">
+                        Libretto Scolastico
+                    </h1>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">Monitora le tue medie e calcola il voto obiettivo</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 self-end sm:self-auto">
+                <!-- Indicatore Salvataggio -->
+                <div id="sync-status" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shadow-sm">
+                    <i id="sync-icon" class="ph-fill ph-check-circle text-emerald-500 text-base"></i>
+                    <span id="sync-text" class="hidden sm:inline">Salvato</span>
+                </div>
+
+                <!-- Pulsante Sincronizzazione Dispositivi -->
+                <button type="button" id="btn-sync" title="Sincronizza tra telefono e computer" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-sm text-sm font-medium flex items-center gap-1.5">
+                    <i class="ph ph-cloud-arrow-up text-lg text-indigo-600 dark:text-indigo-400"></i>
+                    <span class="hidden lg:inline">Sincronizza</span>
+                </button>
+
+                <!-- Pulsanti Backup Export / Import -->
+                <button type="button" id="btn-export" title="Scarica backup voti" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-sm text-sm font-medium flex items-center gap-1.5">
+                    <i class="ph ph-download-simple text-lg text-emerald-600"></i>
+                    <span class="hidden lg:inline">Esporta</span>
+                </button>
+                <button type="button" id="btn-import" title="Carica backup voti" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-sm text-sm font-medium flex items-center gap-1.5">
+                    <i class="ph ph-upload-simple text-lg text-blue-600"></i>
+                    <span class="hidden lg:inline">Importa</span>
+                </button>
+                <input type="file" id="import-file-input" accept=".json" class="hidden">
+
+                <!-- Pulsante Reset -->
+                <button type="button" id="btn-reset" title="Ripristina materie e cancella voti" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition shadow-sm">
+                    <i class="ph ph-trash text-lg"></i>
+                </button>
+
+                <!-- Toggle Dark Mode -->
+                <button type="button" id="btn-theme" title="Cambia tema" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-sm">
+                    <i id="theme-icon" class="ph ph-moon text-lg"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Dashboard Statistiche Generali -->
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 mb-8">
+            <!-- Card 1: Media Generale -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm relative overflow-hidden">
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Media Generale</span>
+                        <div class="flex items-baseline gap-2 mt-1">
+                            <h2 id="overall-avg" class="text-4xl font-extrabold text-slate-900 dark:text-white">--</h2>
+                            <span id="overall-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">Nessun voto</span>
+                        </div>
+                    </div>
+                    <div id="overall-icon-bg" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500">
+                        <i class="ph-bold ph-chart-line-up text-xl"></i>
+                    </div>
+                </div>
+                <p id="overall-subtext" class="text-xs text-slate-500 dark:text-slate-400">Aggiungi una materia e dei voti per iniziare.</p>
+            </div>
+
+            <!-- Card 2: Riepilogo Materie (Base 6.0) -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm relative overflow-hidden">
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Stato Materie (Base 6.0)</span>
+                        <div class="flex items-baseline gap-3 mt-1">
+                            <div class="flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                                <span id="count-passing" class="text-2xl font-bold text-slate-900 dark:text-white">0</span>
+                                <span class="text-xs text-slate-500">sufficienti (≥ 6)</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                                <span id="count-failing" class="text-2xl font-bold text-slate-900 dark:text-white">0</span>
+                                <span class="text-xs text-slate-500">insufficienti (&lt; 6)</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+                        <i class="ph-bold ph-books text-xl"></i>
+                    </div>
+                </div>
+                <p id="total-grades-count" class="text-xs text-slate-500 dark:text-slate-400">0 voti registrati in totale</p>
+            </div>
+        </section>
+
+        <!-- Barra Aggiunta Voti e Nuova Materia -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm mb-8">
+            <form id="quick-add-grade-form" class="flex flex-col sm:flex-row gap-3">
+                <div class="flex items-center gap-2 flex-1">
+                    <div class="relative flex-1">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                            <i class="ph ph-book-open text-lg"></i>
+                        </div>
+                        <select id="quick-grade-subject" aria-label="Seleziona materia" required
+                            class="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                            <!-- Opzioni materie popolate dinamicamente -->
+                        </select>
+                    </div>
+                    <button type="button" id="btn-toggle-new-subject" title="Nuova materia" aria-label="Nuova materia" aria-expanded="false"
+                        class="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/80 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/60 active:scale-[0.98] transition shrink-0 flex items-center justify-center">
+                        <i class="ph-bold ph-folder-plus text-lg"></i>
+                    </button>
+                </div>
+                <select id="quick-grade-value" aria-label="Seleziona voto" required
+                    class="w-full sm:w-44 px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                    <!-- Opzioni voti popolate dinamicamente -->
+                </select>
+                <select id="quick-grade-type" aria-label="Tipo prova"
+                    class="w-full sm:w-32 px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                    <option value="Scritto">Scritto</option>
+                    <option value="Orale">Orale</option>
+                </select>
+                <button type="submit" class="px-5 py-2.5 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 active:scale-[0.99] text-white font-semibold rounded-xl text-sm transition shadow-sm flex items-center justify-center gap-2 whitespace-nowrap">
+                    <i class="ph-bold ph-plus-circle"></i>
+                    Aggiungi Voto
+                </button>
+            </form>
+
+            <!-- Pannello Nuova Materia (a scomparsa al click sull'icona) -->
+            <div id="new-subject-panel" class="hidden mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80 animate-fade-in">
+                <form id="add-subject-form" class="flex flex-col sm:flex-row gap-2.5">
+                    <div class="relative flex-1">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                            <i class="ph ph-book-bookmark text-lg"></i>
+                        </div>
+                        <input type="text" id="subject-name-input" placeholder="Nome nuova materia (es. Latino, Geografia, Disegno...)" required
+                            class="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="submit" class="flex-1 sm:flex-initial px-5 py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-semibold rounded-xl text-sm transition shadow-sm shadow-blue-500/20 flex items-center justify-center gap-1.5 whitespace-nowrap">
+                            <i class="ph-bold ph-plus"></i>
+                            Crea Materia
+                        </button>
+                        <button type="button" id="btn-close-new-subject" title="Chiudi" class="px-3 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-sm transition flex items-center justify-center">
+                            <i class="ph-bold ph-x"></i>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- Griglia Materie -->
+        <main id="subjects-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Le card delle materie verranno iniettate qui dinamicamente -->
+        </main>
+
+        <!-- Stato Vuoto (visibile quando non ci sono materie) -->
+        <div id="empty-state" class="hidden text-center py-16 px-4 bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-300 dark:border-slate-800">
+            <div class="w-16 h-16 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-4">
+                <i class="ph-duotone ph-notebook text-3xl"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-1">Nessuna materia inserita</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto mb-6">
+                Aggiungi una nuova materia dal pulsante qui sopra oppure ripristina le materie predefinite.
+            </p>
+            <button type="button" id="btn-empty-restore" class="px-5 py-2.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-medium rounded-xl text-sm hover:opacity-90 transition inline-flex items-center gap-2">
+                <i class="ph-bold ph-arrow-counter-clockwise"></i>
+                Ripristina Materie Predefinite
+            </button>
+        </div>
+
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Modale Sincronizzazione tra Dispositivi -->
+    <div id="sync-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-xl animate-fade-in">
+            <div class="flex items-center justify-between gap-3 mb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                        <i class="ph-bold ph-arrows-left-right text-xl"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">Sincronizza PC e Telefono</h3>
+                </div>
+                <button type="button" id="btn-close-sync" title="Chiudi" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                    <i class="ph-bold ph-x text-lg"></i>
+                </button>
+            </div>
+
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
+                Usa lo stesso <strong>codice di sincronizzazione</strong> sul computer e sul telefono per collegare i dispositivi, oppure usa <strong>Esporta / Importa</strong> per trasferire il file `.json`.
+            </p>
+
+            <div class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3 mb-4">
+                <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 block mb-1">Il tuo codice attuale</span>
+                <div class="flex items-center justify-between gap-2">
+                    <code id="current-sync-code" class="text-xs sm:text-sm font-mono font-bold text-indigo-600 dark:text-indigo-400 break-all">---</code>
+                    <button type="button" id="btn-copy-sync-code" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0 flex items-center gap-1">
+                        <i class="ph ph-copy"></i>
+                        <span>Copia</span>
+                    </button>
+                </div>
+            </div>
+
+            <form id="sync-code-form" class="space-y-3">
+                <div>
+                    <label for="sync-code-input" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Collega altro dispositivo (incolla codice o crea uno nuovo)
+                    </label>
+                    <input type="text" id="sync-code-input" placeholder="Es. mario-libretto-2026"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <button type="button" id="btn-generate-sync-code" class="px-3 py-2 rounded-xl text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition flex items-center gap-1">
+                        <i class="ph-bold ph-shuffle"></i>
+                        Nuovo codice casuale
+                    </button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition shadow-sm">
+                        Collega e Sincronizza
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modale di Conferma Reset -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 border border-slate-200 dark:border-slate-800 shadow-xl animate-fade-in">
+            <div class="w-12 h-12 rounded-full bg-rose-100 dark:bg-rose-950/50 text-rose-600 flex items-center justify-center mb-4">
+                <i class="ph-bold ph-warning text-2xl"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">Ripristinare tutto?</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">
+                Questa azione cancellerà i voti inseriti e ripristinerà l'elenco delle materie predefinite.
+            </p>
+            <div class="flex gap-3 justify-end">
+                <button type="button" id="btn-cancel-reset" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                    Annulla
+                </button>
+                <button type="button" id="btn-confirm-reset" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white transition">
+                    Sì, ripristina
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Logica Applicazione Registro Voti & Calcolo Sufficienza
+         * Gestisce stato, salvataggio locale in localStorage + cookie e calcoli matematici.
+         */
+
+        const COOKIE_NAME = 'libretto_scolastico_data';
+        const STORAGE_KEY = 'libretto_scolastico_v1';
+        const BACKUP_STORAGE_KEY = 'libretto_scolastico_backup_v1';
+        const SYNC_CODE_STORAGE_KEY = 'libretto_scolastico_sync_code_v1';
+        const COOKIE_DAYS = 365;
+
+        // Materie predefinite (include Ed. Fisica e le nuove Ed. Civica e Religione)
+        const DEFAULT_SUBJECTS = [
+            { id: 'sub-1', name: 'Italiano', target: 6.0, grades: [] },
+            { id: 'sub-2', name: 'Matematica', target: 6.0, grades: [] },
+            { id: 'sub-3', name: 'Inglese', target: 6.0, grades: [] },
+            { id: 'sub-4', name: 'Storia', target: 6.0, grades: [] },
+            { id: 'sub-5', name: 'Filosofia', target: 6.0, grades: [] },
+            { id: 'sub-6', name: 'Fisica', target: 6.0, grades: [] },
+            { id: 'sub-7', name: 'Scienze', target: 6.0, grades: [] },
+            { id: 'sub-8', name: 'Arte', target: 6.0, grades: [] },
+            { id: 'sub-9', name: 'Informatica', target: 6.0, grades: [] },
+            { id: 'sub-10', name: 'Ed. Fisica', target: 6.0, grades: [] },
+            { id: 'sub-11', name: 'Ed. Civica', target: 6.0, grades: [] },
+            { id: 'sub-12', name: 'Religione', target: 6.0, grades: [] }
+        ];
+
+        // Scala giudizi per Religione
+        const RELIGIONE_GRADES = [
+            { label: 'Moltissimo', value: 'Moltissimo', numeric: 10 },
+            { label: 'Molto', value: 'Molto', numeric: 9.5 },
+            { label: 'Ottimo', value: 'Ottimo', numeric: 9 },
+            { label: 'Distinto', value: 'Distinto', numeric: 8 },
+            { label: 'Buono', value: 'Buono', numeric: 7 },
+            { label: 'Sufficiente', value: 'Sufficiente', numeric: 6 },
+            { label: 'Insufficiente', value: 'Insufficiente', numeric: 5 }
+        ];
+
+        // Scala voti numerici per le altre materie
+        const GRADE_OPTIONS = [
+            { label: '10', value: '10' },
+            { label: '10- (9.75)', value: '10-' },
+            { label: '9.5', value: '9.5' },
+            { label: '9+ (9.25)', value: '9+' },
+            { label: '9', value: '9' },
+            { label: '9- (8.75)', value: '9-' },
+            { label: '8.5', value: '8.5' },
+            { label: '8+ (8.25)', value: '8+' },
+            { label: '8', value: '8' },
+            { label: '8- (7.75)', value: '8-' },
+            { label: '7.5', value: '7.5' },
+            { label: '7+ (7.25)', value: '7+' },
+            { label: '7', value: '7' },
+            { label: '7- (6.75)', value: '7-' },
+            { label: '6.5', value: '6.5' },
+            { label: '6+ (6.25)', value: '6+' },
+            { label: '6', value: '6' },
+            { label: '6- (5.75)', value: '6-' },
+            { label: '5.5', value: '5.5' },
+            { label: '5+ (5.25)', value: '5+' },
+            { label: '5', value: '5' },
+            { label: '5- (4.75)', value: '5-' },
+            { label: '4.5', value: '4.5' },
+            { label: '4+ (4.25)', value: '4+' },
+            { label: '4', value: '4' },
+            { label: '4- (3.75)', value: '4-' },
+            { label: '3.5', value: '3.5' },
+            { label: '3+ (3.25)', value: '3+' },
+            { label: '3', value: '3' },
+            { label: '2.5', value: '2.5' },
+            { label: '2', value: '2' },
+            { label: '1', value: '1' }
+        ];
+
+        let state = {
+            subjects: JSON.parse(JSON.stringify(DEFAULT_SUBJECTS)),
+            darkMode: false,
+            syncCode: ''
+        };
+
+        // --- ELEMENTI DOM ---
+        const subjectsContainer = document.getElementById('subjects-container');
+        const emptyState = document.getElementById('empty-state');
+        const addSubjectForm = document.getElementById('add-subject-form');
+        const subjectNameInput = document.getElementById('subject-name-input');
+        const newSubjectPanel = document.getElementById('new-subject-panel');
+        const btnToggleNewSubject = document.getElementById('btn-toggle-new-subject');
+        const btnCloseNewSubject = document.getElementById('btn-close-new-subject');
+        const quickAddGradeForm = document.getElementById('quick-add-grade-form');
+        const quickGradeSubjectSelect = document.getElementById('quick-grade-subject');
+        const quickGradeValueSelect = document.getElementById('quick-grade-value');
+        const quickGradeTypeSelect = document.getElementById('quick-grade-type');
+        const overallAvgEl = document.getElementById('overall-avg');
+        const overallBadgeEl = document.getElementById('overall-badge');
+        const overallSubtextEl = document.getElementById('overall-subtext');
+        const countPassingEl = document.getElementById('count-passing');
+        const countFailingEl = document.getElementById('count-failing');
+        const totalGradesCountEl = document.getElementById('total-grades-count');
+        const syncModal = document.getElementById('sync-modal');
+        const currentSyncCodeEl = document.getElementById('current-sync-code');
+        const syncCodeInput = document.getElementById('sync-code-input');
+
+        // --- INIZIALIZZAZIONE ---
+        function init() {
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                state.darkMode = true;
+            }
+            loadState();
+            ensureMissingDefaultSubjects();
+            ensureSyncCode();
+            populateQuickGradeOptions();
+            applyTheme();
+            render();
+            setupEventListeners();
+        }
+
+        // Aggiunge automaticamente eventuali materie predefinite mancanti (es. Ed. Civica e Religione)
+        function ensureMissingDefaultSubjects() {
+            let added = false;
+            DEFAULT_SUBJECTS.forEach(defSub => {
+                const exists = state.subjects.some(
+                    s => s.id === defSub.id || s.name.trim().toLowerCase() === defSub.name.trim().toLowerCase()
+                );
+                if (!exists) {
+                    state.subjects.push({
+                        id: defSub.id,
+                        name: defSub.name,
+                        target: defSub.target,
+                        grades: []
+                    });
+                    added = true;
+                }
+            });
+            if (added) {
+                saveState();
+            }
+        }
+
+        function generateSyncCode() {
+            const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+            let part1 = '';
+            let part2 = '';
+            for (let i = 0; i < 4; i++) {
+                part1 += chars[Math.floor(Math.random() * chars.length)];
+                part2 += chars[Math.floor(Math.random() * chars.length)];
+            }
+            return `lib-${part1}-${part2}`;
+        }
+
+        function sanitizeSyncCode(rawCode) {
+            return String(rawCode || '')
+                .trim()
+                .toLowerCase()
+                .replace(/[^a-z0-9-_]/g, '-')
+                .replace(/-+/g, '-')
+                .replace(/^-|-$/g, '')
+                .slice(0, 48);
+        }
+
+        function ensureSyncCode() {
+            let savedCode = '';
+            try {
+                savedCode = localStorage.getItem(SYNC_CODE_STORAGE_KEY) || '';
+            } catch (e) {}
+
+            const cleanSaved = sanitizeSyncCode(savedCode);
+            if (cleanSaved) {
+                state.syncCode = cleanSaved;
+            } else if (!state.syncCode) {
+                state.syncCode = generateSyncCode();
+            }
+
+            try {
+                localStorage.setItem(SYNC_CODE_STORAGE_KEY, state.syncCode);
+            } catch (e) {}
+
+            if (currentSyncCodeEl) {
+                currentSyncCodeEl.textContent = state.syncCode;
+            }
+        }
+
+        // --- SALVATAGGIO LOCALE (LocalStorage + Cookie Compatti) ---
+        function setCookie(name, value, days) {
+            try {
+                const date = new Date();
+                date.setTime(date.getTime() + (days * 24 * 60 * 60 * 1000));
+                const expires = "; expires=" + date.toUTCString();
+                const isHttps = window.location.protocol === 'https:';
+                const sameSite = isHttps ? "; SameSite=None; Secure" : "; SameSite=Lax";
+                document.cookie = name + "=" + encodeURIComponent(value) + expires + "; path=/" + sameSite;
+            } catch (e) {}
+        }
+
+        function getCookie(name) {
+            try {
+                const nameEQ = name + "=";
+                const ca = document.cookie.split(';');
+                for (let i = 0; i < ca.length; i++) {
+                    let c = ca[i];
+                    while (c.charAt(0) === ' ') c = c.substring(1, c.length);
+                    if (c.indexOf(nameEQ) === 0) {
+                        return decodeURIComponent(c.substring(nameEQ.length, c.length));
+                    }
+                }
+            } catch (e) {}
+            return null;
+        }
+
+        function serializeCompact() {
+            return JSON.stringify({
+                d: state.darkMode ? 1 : 0,
+                s: state.subjects.map(sub => [
+                    sub.id,
+                    sub.name,
+                    sub.target,
+                    sub.grades.map(g => [g.value, g.type === 'Orale' ? 'O' : 'S', g.display || ''])
+                ])
+            });
+        }
+
+        function deserializeData(raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.s)) {
+                state.darkMode = parsed.d === 1;
+                state.subjects = parsed.s.map(item => ({
+                    id: item[0],
+                    name: item[1],
+                    target: typeof item[2] === 'number' ? item[2] : 6.0,
+                    grades: (item[3] || []).map((g, idx) => ({
+                        id: `${item[0]}-g-${idx}-${Math.random().toString(36).substr(2, 4)}`,
+                        value: g[0],
+                        display: g[2] ? g[2] : formatGradeBadge(g[0], item[1]),
+                        type: g[1] === 'O' ? 'Orale' : 'Scritto'
+                    }))
+                }));
+                return true;
+            }
+            if (parsed && Array.isArray(parsed.subjects)) {
+                state.subjects = parsed.subjects.map(s => ({
+                    ...s,
+                    target: typeof s.target === 'number' ? s.target : 6.0,
+                    grades: Array.isArray(s.grades) ? s.grades : []
+                }));
+                if (typeof parsed.darkMode === 'boolean') {
+                    state.darkMode = parsed.darkMode;
+                }
+                return true;
+            }
+            return false;
+        }
+
+        function updateSyncUI(status) {
+            const icon = document.getElementById('sync-icon');
+            const text = document.getElementById('sync-text');
+            if (!icon || !text) return;
+
+            if (status === 'saved') {
+                icon.className = 'ph-fill ph-check-circle text-emerald-500 text-base';
+                text.textContent = 'Salvato in locale';
+            } else if (status === 'error') {
+                icon.className = 'ph-fill ph-warning-circle text-amber-500 text-base';
+                text.textContent = 'Usa Esporta per salvare';
+            }
+        }
+
+        function loadState() {
+            let loaded = false;
+            try {
+                const localRaw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(BACKUP_STORAGE_KEY);
+                if (localRaw && deserializeData(localRaw)) {
+                    loaded = true;
+                }
+            } catch (e) {}
+
+            if (!loaded) {
+                const cookieRaw = getCookie(COOKIE_NAME);
+                if (cookieRaw) {
+                    try {
+                        if (deserializeData(cookieRaw)) {
+                            loaded = true;
+                        }
+                    } catch (e) {}
+                }
+            }
+
+            if (loaded) {
+                updateSyncUI('saved');
+            } else {
+                saveState();
+            }
+        }
+
+        function saveState() {
+            const compactPayload = serializeCompact();
+            let savedOk = false;
+
+            try {
+                localStorage.setItem(STORAGE_KEY, compactPayload);
+                localStorage.setItem(BACKUP_STORAGE_KEY, compactPayload);
+                if (localStorage.getItem(STORAGE_KEY) !== null) {
+                    savedOk = true;
+                }
+            } catch (e) {}
+
+            setCookie(COOKIE_NAME, compactPayload, COOKIE_DAYS);
+            if (getCookie(COOKIE_NAME) !== null) {
+                savedOk = true;
+            }
+
+            updateSyncUI(savedOk ? 'saved' : 'error');
+            return savedOk;
+        }
+
+        function exportBackup() {
+            const dataStr = JSON.stringify({
+                subjects: state.subjects,
+                darkMode: state.darkMode,
+                exportedAt: new Date().toISOString()
+            }, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `libretto-voti-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('File di backup scaricato!', 'success');
+        }
+
+        function importBackup(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    if (deserializeData(e.target.result)) {
+                        ensureMissingDefaultSubjects();
+                        saveState();
+                        populateQuickGradeOptions();
+                        applyTheme();
+                        render();
+                        showToast('Voti ripristinati dal backup!', 'success');
+                    } else {
+                        showToast('File di backup non valido', 'error');
+                    }
+                } catch (err) {
+                    showToast('Errore durante la lettura del file', 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        // --- GESTIONE TEMA ---
+        function applyTheme() {
+            const html = document.documentElement;
+            const themeIcon = document.getElementById('theme-icon');
+            if (!themeIcon) return;
+            if (state.darkMode) {
+                html.classList.add('dark');
+                themeIcon.classList.remove('ph-moon');
+                themeIcon.classList.add('ph-sun');
+            } else {
+                html.classList.remove('dark');
+                themeIcon.classList.remove('ph-sun');
+                themeIcon.classList.add('ph-moon');
+            }
+        }
+
+        // --- NOTIFICHE TOAST ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 dark:bg-slate-700 text-white'
+            };
+
+            const icons = {
+                success: 'ph-check-circle',
+                error: 'ph-warning-circle',
+                info: 'ph-info'
+            };
+
+            toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium animate-fade-in pointer-events-auto`;
+            toast.innerHTML = `<i class="ph-bold ${icons[type] || icons.info} text-lg"></i><span>${escapeHtml(message)}</span>`;
+
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(10px)';
+                toast.style.transition = 'all 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // --- LOGICA MATEMATICA DI CALCOLO ---
+        function isReligioneSubject(subjectOrName) {
+            const name = typeof subjectOrName === 'string'
+                ? subjectOrName
+                : (subjectOrName && subjectOrName.name ? subjectOrName.name : '');
+            return name.trim().toLowerCase().includes('religione');
+        }
+
+        function getGradeOptionsHtml(selectedValue = '6', subject = null) {
+            const options = isReligioneSubject(subject)
+                ? RELIGIONE_GRADES.map(r => ({ label: r.label, value: r.value }))
+                : GRADE_OPTIONS;
+
+            const normalizedSelected = String(selectedValue);
+            const hasSelected = options.some(opt => opt.value === normalizedSelected);
+            const effectiveSelected = hasSelected ? normalizedSelected : (options[0] ? options[0].value : '');
+
+            return options.map(opt =>
+                `<option value="${escapeHtml(opt.value)}" ${opt.value === effectiveSelected ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`
+            ).join('');
+        }
+
+        function populateQuickGradeOptions() {
+            if (!quickGradeValueSelect) return;
+
+            const selectedSubjectId = quickGradeSubjectSelect ? quickGradeSubjectSelect.value : '';
+            const selectedSubject = state.subjects.find(s => s.id === selectedSubjectId) || null;
+            const prevValue = quickGradeValueSelect.value;
+
+            if (!selectedSubject) {
+                quickGradeValueSelect.innerHTML = getGradeOptionsHtml('6', null);
+                quickGradeValueSelect.disabled = true;
+                return;
+            }
+
+            quickGradeValueSelect.disabled = false;
+            const defaultVal = isReligioneSubject(selectedSubject) ? 'Ottimo' : '6';
+            quickGradeValueSelect.innerHTML = getGradeOptionsHtml(prevValue || defaultVal, selectedSubject);
+        }
+
+        function parseItalianGrade(input, subject = null) {
+            let clean = String(input).trim();
+            const relMatch = RELIGIONE_GRADES.find(r => r.value.toLowerCase() === clean.toLowerCase());
+            if (relMatch) {
+                return relMatch.numeric;
+            }
+
+            clean = clean.replace(',', '.');
+
+            if (clean.includes('/')) {
+                const parts = clean.split('/');
+                if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+                    return (parseFloat(parts[0]) + parseFloat(parts[1])) / 2;
+                }
+            }
+
+            if (clean.endsWith('+')) {
+                const base = parseFloat(clean.slice(0, -1));
+                return isNaN(base) ? NaN : base + 0.25;
+            }
+            if (clean.endsWith('-')) {
+                const base = parseFloat(clean.slice(0, -1));
+                return isNaN(base) ? NaN : base - 0.25;
+            }
+
+            return parseFloat(clean);
+        }
+
+        function formatGradeBadge(val, subject = null) {
+            if (isReligioneSubject(subject)) {
+                const relMatch = RELIGIONE_GRADES.find(r => Math.abs(r.numeric - val) < 0.01);
+                if (relMatch) return relMatch.label;
+            }
+            const decimal = val % 1;
+            const base = Math.floor(val);
+            if (Math.abs(decimal - 0.25) < 0.01) return `${base}+`;
+            if (Math.abs(decimal - 0.75) < 0.01) return `${base + 1}-`;
+            if (Math.abs(decimal - 0.5) < 0.01) return `${base}.5`;
+            return Number.isInteger(val) ? val.toString() : val.toFixed(2);
+        }
+
+        function formatReligioneJudgment(avg) {
+            if (avg >= 9.75) return 'Moltissimo';
+            if (avg >= 9.25) return 'Molto';
+            if (avg >= 8.5) return 'Ottimo';
+            if (avg >= 7.5) return 'Distinto';
+            if (avg >= 6.5) return 'Buono';
+            if (avg >= 6.0) return 'Sufficiente';
+            return 'Insufficiente';
+        }
+
+        function calculateAverage(grades) {
+            if (!grades || grades.length === 0) return null;
+            const sum = grades.reduce((acc, g) => acc + g.value, 0);
+            return sum / grades.length;
+        }
+
+        function calculateNeededForTarget(grades, target) {
+            if (!grades || grades.length === 0) {
+                return { status: 'empty', needed: target, count: 1 };
+            }
+
+            const sum = grades.reduce((acc, g) => acc + g.value, 0);
+            const n = grades.length;
+            const currentAvg = sum / n;
+
+            if (currentAvg >= target) {
+                const minToKeep = target * (n + 1) - sum;
+                return {
+                    status: 'above',
+                    currentAvg,
+                    minToKeep: Math.max(1, minToKeep)
+                };
+            }
+
+            const neededOne = target * (n + 1) - sum;
+
+            if (neededOne <= 10) {
+                return {
+                    status: 'achievable_one',
+                    needed: neededOne,
+                    count: 1
+                };
+            } else {
+                const k = Math.ceil((target * n - sum) / (10 - target));
+                const avgNeededPerGrade = (target * (n + k) - sum) / k;
+                return {
+                    status: 'multiple_needed',
+                    neededSingle: neededOne,
+                    count: k,
+                    avgNeeded: avgNeededPerGrade
+                };
+            }
+        }
+
+        // --- AZIONI CRUD ---
+        function addSubject(name) {
+            const trimmed = name.trim();
+            if (!trimmed) return;
+
+            if (state.subjects.some(s => s.name.toLowerCase() === trimmed.toLowerCase())) {
+                showToast('Questa materia esiste già!', 'error');
+                return;
+            }
+
+            state.subjects.push({
+                id: Date.now().toString(),
+                name: trimmed,
+                target: 6.0,
+                grades: []
+            });
+
+            saveState();
+            render();
+            showToast(`Materia "${trimmed}" aggiunta`, 'success');
+        }
+
+        function updateSubjectTarget(subjectId, newTarget) {
+            const subject = state.subjects.find(s => s.id === subjectId);
+            if (!subject) return;
+            subject.target = parseFloat(newTarget);
+            saveState();
+            render();
+        }
+
+        function renameSubject(subjectId, newName) {
+            const subject = state.subjects.find(s => s.id === subjectId);
+            if (!subject) return;
+
+            const trimmed = (newName || '').trim();
+            if (!trimmed) {
+                showToast('Il nome della materia non può essere vuoto', 'error');
+                render();
+                return;
+            }
+
+            if (trimmed.toLowerCase() === subject.name.toLowerCase()) {
+                render();
+                return;
+            }
+
+            const duplicate = state.subjects.some(
+                s => s.id !== subjectId && s.name.toLowerCase() === trimmed.toLowerCase()
+            );
+            if (duplicate) {
+                showToast('Esiste già una materia con questo nome!', 'error');
+                render();
+                return;
+            }
+
+            subject.name = trimmed;
+            saveState();
+            render();
+            showToast(`Materia rinominata in "${trimmed}"`, 'success');
+        }
+
+        function deleteSubject(subjectId) {
+            state.subjects = state.subjects.filter(s => s.id !== subjectId);
+            saveState();
+            render();
+            showToast('Materia eliminata', 'info');
+        }
+
+        function addGrade(subjectId, rawValue, type = 'Scritto') {
+            const subject = state.subjects.find(s => s.id === subjectId);
+            if (!subject) return false;
+
+            const numericVal = parseItalianGrade(rawValue, subject);
+
+            if (isNaN(numericVal) || numericVal < 1 || numericVal > 10) {
+                showToast('Seleziona un voto valido', 'error');
+                return false;
+            }
+
+            const relMatch = isReligioneSubject(subject)
+                ? RELIGIONE_GRADES.find(r => r.value.toLowerCase() === String(rawValue).trim().toLowerCase())
+                : null;
+
+            subject.grades.push({
+                id: Date.now().toString() + Math.random().toString(36).substr(2, 5),
+                value: numericVal,
+                display: relMatch ? relMatch.label : formatGradeBadge(numericVal, subject),
+                type: type,
+                date: new Date().toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })
+            });
+
+            saveState();
+            render();
+            showToast(`Voto aggiunto a ${subject.name}`, 'success');
+            return true;
+        }
+
+        function deleteGrade(subjectId, gradeId) {
+            const subject = state.subjects.find(s => s.id === subjectId);
+            if (!subject) return;
+
+            subject.grades = subject.grades.filter(g => g.id !== gradeId);
+            saveState();
+            render();
+        }
+
+        // --- RENDERING UI ---
+        function getSubjectEmoji(name) {
+            const clean = (name || '').toLowerCase();
+            if (clean.includes('italiano') || clean.includes('letteratura') || clean.includes('grammatica')) return '📖';
+            if (clean.includes('matematica') || clean.includes('algebra') || clean.includes('geometria')) return '📐';
+            if (clean.includes('inglese') || clean.includes('francese') || clean.includes('spagnolo') || clean.includes('tedesco') || clean.includes('lingue')) return '🌍';
+            if (clean.includes('storia') || clean.includes('geo')) return '🏛️';
+            if (clean.includes('filosofia')) return '🤔';
+            if (clean.includes('ed. fisica') || clean.includes('ed fisica') || clean.includes('educazione fisica') || clean.includes('motorie') || clean.includes('sport')) return '⚽';
+            if (clean.includes('ed. civica') || clean.includes('ed civica') || clean.includes('educazione civica') || clean.includes('cittadinanza')) return '🏛️';
+            if (clean.includes('fisica')) return '⚛️';
+            if (clean.includes('scienze') || clean.includes('biologia') || clean.includes('chimica')) return '🔬';
+            if (clean.includes('arte') || clean.includes('disegno') || clean.includes('storia dell\'arte')) return '🎨';
+            if (clean.includes('informatica') || clean.includes('tecnologia')) return '💻';
+            if (clean.includes('musica')) return '🎵';
+            if (clean.includes('diritto') || clean.includes('economia')) return '⚖️';
+            if (clean.includes('religione')) return '🕊️';
+            return '📚';
+        }
+
+        function syncQuickGradeSubjectSelect() {
+            if (!quickGradeSubjectSelect) return;
+
+            const previousValue = quickGradeSubjectSelect.value;
+            const submitBtn = quickAddGradeForm ? quickAddGradeForm.querySelector('button[type="submit"]') : null;
+
+            if (state.subjects.length === 0) {
+                quickGradeSubjectSelect.innerHTML = `<option value="">Nessuna materia disponibile</option>`;
+                quickGradeSubjectSelect.disabled = true;
+                if (submitBtn) submitBtn.disabled = true;
+                populateQuickGradeOptions();
+                return;
+            }
+
+            quickGradeSubjectSelect.disabled = false;
+            if (submitBtn) submitBtn.disabled = false;
+
+            quickGradeSubjectSelect.innerHTML = state.subjects.map(sub =>
+                `<option value="${escapeHtml(sub.id)}">${getSubjectEmoji(sub.name)} ${escapeHtml(sub.name)}</option>`
+            ).join('');
+
+            if (previousValue && state.subjects.some(sub => sub.id === previousValue)) {
+                quickGradeSubjectSelect.value = previousValue;
+            }
+            populateQuickGradeOptions();
+        }
+
+        function render() {
+            syncQuickGradeSubjectSelect();
+
+            if (state.subjects.length === 0) {
+                subjectsContainer.innerHTML = '';
+                subjectsContainer.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                subjectsContainer.classList.remove('hidden');
+                renderSubjectCards();
+            }
+
+            updateDashboardStats();
+        }
+
+        function updateDashboardStats() {
+            if (!countPassingEl || !countFailingEl || !totalGradesCountEl || !overallAvgEl || !overallBadgeEl || !overallSubtextEl) {
+                return;
+            }
+
+            const baseSufficiency = 6.0;
+            let allGrades = [];
+            let passingSubjects = 0;
+            let failingSubjects = 0;
+
+            state.subjects.forEach(sub => {
+                if (sub.grades.length > 0) {
+                    allGrades = allGrades.concat(sub.grades);
+                    const avg = calculateAverage(sub.grades);
+                    if (avg >= baseSufficiency) passingSubjects++;
+                    else failingSubjects++;
+                }
+            });
+
+            countPassingEl.textContent = passingSubjects;
+            countFailingEl.textContent = failingSubjects;
+            totalGradesCountEl.textContent = `${allGrades.length} vot${allGrades.length === 1 ? 'o' : 'i'} registrat${allGrades.length === 1 ? 'o' : 'i'} in ${state.subjects.length} materi${state.subjects.length === 1 ? 'a' : 'e'}`;
+
+            const subjectsWithGrades = state.subjects.filter(s => s.grades.length > 0);
+
+            if (subjectsWithGrades.length === 0) {
+                overallAvgEl.textContent = '--';
+                overallBadgeEl.textContent = 'Nessun voto';
+                overallBadgeEl.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
+                overallSubtextEl.textContent = 'Inserisci almeno un voto per vedere la media.';
+                return;
+            }
+
+            const sumOfAverages = subjectsWithGrades.reduce((acc, s) => acc + calculateAverage(s.grades), 0);
+            const overallAvg = sumOfAverages / subjectsWithGrades.length;
+
+            overallAvgEl.textContent = overallAvg.toFixed(2);
+
+            if (overallAvg >= 6.0) {
+                overallBadgeEl.textContent = 'Sufficiente';
+                overallBadgeEl.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400';
+                overallSubtextEl.textContent = `Media calcolata su ${subjectsWithGrades.length} materi${subjectsWithGrades.length === 1 ? 'a' : 'e'}.`;
+            } else {
+                overallBadgeEl.textContent = 'Insufficiente';
+                overallBadgeEl.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400';
+                overallSubtextEl.textContent = `Media calcolata su ${subjectsWithGrades.length} materi${subjectsWithGrades.length === 1 ? 'a' : 'e'}.`;
+            }
+        }
+
+        function renderSubjectCards() {
+            subjectsContainer.innerHTML = '';
+
+            state.subjects.forEach(subject => {
+                const isReligione = isReligioneSubject(subject);
+                const target = typeof subject.target === 'number' ? subject.target : 6.0;
+                const avg = calculateAverage(subject.grades);
+                const calc = calculateNeededForTarget(subject.grades, target);
+
+                let avgColorClass = 'text-slate-400';
+                let borderTopClass = 'border-t-slate-300 dark:border-t-slate-700';
+
+                if (avg !== null) {
+                    if (avg >= target) {
+                        avgColorClass = 'text-emerald-600 dark:text-emerald-400';
+                        borderTopClass = 'border-t-emerald-500';
+                    } else if (avg >= target - 0.5) {
+                        avgColorClass = 'text-amber-500 dark:text-amber-400';
+                        borderTopClass = 'border-t-amber-500';
+                    } else {
+                        avgColorClass = 'text-rose-600 dark:text-rose-400';
+                        borderTopClass = 'border-t-rose-500';
+                    }
+                }
+
+                let adviceHtml = '';
+                if (isReligione) {
+                    const judgmentText = avg !== null ? formatReligioneJudgment(avg) : 'Nessun giudizio';
+                    adviceHtml = `
+                        <div class="flex items-center gap-2 text-xs text-indigo-800 dark:text-indigo-300 bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200/60 dark:border-indigo-900/50 p-3 rounded-xl">
+                            <i class="ph-fill ph-sparkle text-base text-indigo-600 dark:text-indigo-400 shrink-0"></i>
+                            <span>Giudizio complessivo: <strong>${judgmentText}</strong></span>
+                        </div>
+                    `;
+                } else if (calc.status === 'empty') {
+                    adviceHtml = `
+                        <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950/60 p-3 rounded-xl">
+                            <i class="ph ph-info text-base text-blue-500 shrink-0"></i>
+                            <span>Inserisci il primo voto (es. <strong>${target}</strong>) per iniziare il calcolo.</span>
+                        </div>
+                    `;
+                } else if (calc.status === 'above') {
+                    adviceHtml = `
+                        <div class="flex items-start gap-2.5 text-xs text-emerald-800 dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-900/50 p-3 rounded-xl">
+                            <i class="ph-fill ph-check-circle text-base text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"></i>
+                            <div>
+                                <span class="font-semibold block">Sei sopra al ${target.toFixed(1)}!</span>
+                                <span class="opacity-85">Puoi prendere minimo <strong>${calc.minToKeep.toFixed(2)}</strong> al prossimo voto per restare in media.</span>
+                            </div>
+                        </div>
+                    `;
+                } else if (calc.status === 'achievable_one') {
+                    const toBeatTarget = Math.min(10, calc.needed);
+                    adviceHtml = `
+                        <div class="flex items-start gap-2.5 text-xs text-blue-900 dark:text-blue-200 bg-blue-50/90 dark:bg-blue-950/40 border border-blue-200/60 dark:border-blue-900/50 p-3 rounded-xl">
+                            <i class="ph-fill ph-trend-up text-base text-blue-600 dark:text-blue-400 shrink-0 mt-0.5"></i>
+                            <div>
+                                <span class="font-semibold block">Per arrivare a ${target.toFixed(1)}:</span>
+                                <span>Devi prendere almeno <strong class="text-sm underline decoration-blue-400">${toBeatTarget.toFixed(2)}</strong> (${formatGradeBadge(Math.ceil(toBeatTarget * 4) / 4)}) al prossimo voto.</span>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    adviceHtml = `
+                        <div class="flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200 bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-900/50 p-3 rounded-xl">
+                            <i class="ph-fill ph-warning-circle text-base text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"></i>
+                            <div>
+                                <span class="font-semibold block">Servirebbe ${calc.neededSingle.toFixed(1)} (impossibile in 1 voto)</span>
+                                <span>Per raggiungere ${target.toFixed(1)} ti servono <strong>${calc.count} voti</strong> con media <strong>${calc.avgNeeded.toFixed(2)}</strong>.</span>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                const gradesListHtml = subject.grades.length === 0
+                    ? `<p class="text-xs text-slate-400 italic py-2">Nessun voto registrato</p>`
+                    : subject.grades.map(g => {
+                        let badgeColor = 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+                        if (g.value >= target) {
+                            badgeColor = 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60';
+                        } else if (g.value >= target - 0.5) {
+                            badgeColor = 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60';
+                        } else {
+                            badgeColor = 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/60';
+                        }
+
+                        return `
+                            <div class="group inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold ${badgeColor} transition">
+                                <span>${escapeHtml(g.display)}</span>
+                                ${isReligione ? '' : `<span class="text-[11px] font-bold opacity-80">${Number.isInteger(g.value) ? g.value : g.value.toFixed(2)}</span>`}
+                                <span class="text-[10px] font-normal opacity-60">${g.type.charAt(0)}</span>
+                                <button type="button" onclick="deleteGrade('${subject.id}', '${g.id}')" title="Rimuovi voto" class="opacity-40 group-hover:opacity-100 hover:text-rose-600 transition ml-0.5">
+                                    <i class="ph-bold ph-x"></i>
+                                </button>
+                            </div>
+                        `;
+                    }).join('');
+
+                const targetOptions = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
+                const targetOptionsHtml = targetOptions.map(val =>
+                    `<option value="${val}" ${Math.abs(target - val) < 0.01 ? 'selected' : ''}>${val.toFixed(1)}</option>`
+                ).join('');
+
+                const avgDisplayText = avg === null
+                    ? '--'
+                    : (isReligione ? formatReligioneJudgment(avg) : avg.toFixed(2));
+                const avgFontSizeClass = isReligione && avg !== null ? 'text-lg' : 'text-2xl';
+
+                const card = document.createElement('div');
+                card.className = `bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 border-t-4 ${borderTopClass} shadow-sm flex flex-col justify-between p-5 animate-fade-in`;
+                const subjectEmoji = getSubjectEmoji(subject.name);
+
+                card.innerHTML = `
+                    <div>
+                        <!-- Intestazione Card -->
+                        <div class="flex items-start justify-between gap-2 mb-3">
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-1.5 group">
+                                    <span class="text-lg leading-none shrink-0" aria-hidden="true">${subjectEmoji}</span>
+                                    <h3 id="subject-title-${subject.id}" class="text-lg font-bold text-slate-900 dark:text-white leading-tight truncate">${escapeHtml(subject.name)}</h3>
+                                    <button type="button" onclick="startRenameSubject('${subject.id}')" title="Modifica nome materia" class="text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0">
+                                        <i class="ph ph-pencil-simple text-base"></i>
+                                    </button>
+                                </div>
+                                <div id="subject-rename-box-${subject.id}" class="hidden mt-1 flex items-center gap-1.5">
+                                    <input type="text" id="subject-rename-input-${subject.id}" value="${escapeHtml(subject.name)}"
+                                        onkeydown="handleRenameKeydown(event, '${subject.id}')"
+                                        class="w-full min-w-0 px-2.5 py-1 bg-slate-50 dark:bg-slate-950 border border-blue-400 dark:border-blue-600 rounded-lg text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <button type="button" onclick="confirmRenameSubject('${subject.id}')" title="Salva nome" class="p-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition shrink-0">
+                                        <i class="ph-bold ph-check text-xs"></i>
+                                    </button>
+                                    <button type="button" onclick="cancelRenameSubject('${subject.id}')" title="Annulla" class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition shrink-0">
+                                        <i class="ph-bold ph-x text-xs"></i>
+                                    </button>
+                                </div>
+                                <span class="text-xs text-slate-400">${subject.grades.length} vot${subject.grades.length === 1 ? 'o' : 'i'}</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <div class="text-right">
+                                    <span class="text-[10px] uppercase tracking-wider text-slate-400 block">${isReligione ? 'Giudizio' : 'Media'}</span>
+                                    <span class="${avgFontSizeClass} font-extrabold ${avgColorClass}">${avgDisplayText}</span>
+                                </div>
+                                <button type="button" onclick="deleteSubject('${subject.id}')" title="Elimina materia" class="text-slate-400 hover:text-rose-500 transition p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                                    <i class="ph ph-trash text-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        ${isReligione ? '' : `
+                        <!-- Selettore Obiettivo Singola Materia -->
+                        <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-950/70 border border-slate-200/60 dark:border-slate-800/80 rounded-xl px-3 py-1.5 mb-3">
+                            <span class="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                                <i class="ph-bold ph-target text-blue-500"></i>
+                                Obiettivo materia:
+                            </span>
+                            <select onchange="updateSubjectTarget('${subject.id}', this.value)" class="bg-transparent text-xs font-bold text-blue-600 dark:text-blue-400 focus:outline-none cursor-pointer">
+                                ${targetOptionsHtml}
+                            </select>
+                        </div>
+                        `}
+
+                        <!-- Box Consiglio Obiettivo -->
+                        <div class="mb-4">
+                            ${adviceHtml}
+                        </div>
+
+                        <!-- Elenco Voti -->
+                        <div class="mb-4">
+                            <div class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
+                                ${gradesListHtml}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Form Aggiunta Rapida Voto -->
+                    <form onsubmit="handleAddGradeSubmit(event, '${subject.id}')" class="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex gap-2">
+                        <select name="gradeValue" aria-label="Seleziona voto" required
+                            class="w-full min-w-0 px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            ${getGradeOptionsHtml(isReligione ? 'Ottimo' : '6', subject)}
+                        </select>
+                        <select name="gradeType" class="px-2 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-600 dark:text-slate-300 focus:outline-none">
+                            <option value="Scritto">Scritto</option>
+                            <option value="Orale">Orale</option>
+                        </select>
+                        <button type="submit" title="Aggiungi voto" class="px-3 py-2 bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-500 text-white rounded-xl text-xs font-semibold transition shrink-0 flex items-center justify-center">
+                            <i class="ph-bold ph-plus text-sm"></i>
+                        </button>
+                    </form>
+                `;
+
+                subjectsContainer.appendChild(card);
+            });
+        }
+
+        // --- GESTORI EVENTI ---
+        function startRenameSubject(subjectId) {
+            const titleEl = document.getElementById(`subject-title-${subjectId}`);
+            const boxEl = document.getElementById(`subject-rename-box-${subjectId}`);
+            const inputEl = document.getElementById(`subject-rename-input-${subjectId}`);
+            if (!titleEl || !boxEl || !inputEl) return;
+
+            titleEl.parentElement.classList.add('hidden');
+            boxEl.classList.remove('hidden');
+            inputEl.focus();
+            inputEl.select();
+        }
+
+        function cancelRenameSubject(subjectId) {
+            const titleEl = document.getElementById(`subject-title-${subjectId}`);
+            const boxEl = document.getElementById(`subject-rename-box-${subjectId}`);
+            const subject = state.subjects.find(s => s.id === subjectId);
+            const inputEl = document.getElementById(`subject-rename-input-${subjectId}`);
+            if (!titleEl || !boxEl) return;
+
+            if (inputEl && subject) {
+                inputEl.value = subject.name;
+            }
+            boxEl.classList.add('hidden');
+            titleEl.parentElement.classList.remove('hidden');
+        }
+
+        function confirmRenameSubject(subjectId) {
+            const inputEl = document.getElementById(`subject-rename-input-${subjectId}`);
+            if (!inputEl) return;
+            renameSubject(subjectId, inputEl.value);
+        }
+
+        function handleRenameKeydown(event, subjectId) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                confirmRenameSubject(subjectId);
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                cancelRenameSubject(subjectId);
+            }
+        }
+
+        function handleAddGradeSubmit(event, subjectId) {
+            event.preventDefault();
+            const form = event.target;
+            const select = form.elements['gradeValue'];
+            const typeSelect = form.elements['gradeType'];
+
+            addGrade(subjectId, select.value, typeSelect.value);
+        }
+
+        function setupEventListeners() {
+            const safeOn = (elementOrId, eventName, handler) => {
+                const el = typeof elementOrId === 'string'
+                    ? document.getElementById(elementOrId)
+                    : elementOrId;
+                if (el && typeof el.addEventListener === 'function') {
+                    el.addEventListener(eventName, handler);
+                }
+            };
+
+            const openSyncModal = () => {
+                if (!syncModal) return;
+                ensureSyncCode();
+                syncModal.classList.remove('hidden');
+                syncModal.classList.add('flex');
+                if (syncCodeInput) syncCodeInput.focus();
+            };
+
+            const closeSyncModal = () => {
+                if (!syncModal) return;
+                syncModal.classList.add('hidden');
+                syncModal.classList.remove('flex');
+            };
+
+            safeOn('btn-sync', 'click', openSyncModal);
+            safeOn('btn-close-sync', 'click', closeSyncModal);
+
+            safeOn(syncModal, 'click', (e) => {
+                if (e.target === syncModal) closeSyncModal();
+            });
+
+            safeOn('btn-copy-sync-code', 'click', () => {
+                const code = state.syncCode || '';
+                if (!code) return;
+                const tempInput = document.createElement('input');
+                tempInput.value = code;
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                try {
+                    document.execCommand('copy');
+                    showToast('Codice copiato negli appunti!', 'success');
+                } catch (e) {
+                    showToast('Seleziona e copia il codice manualmente', 'info');
+                }
+                document.body.removeChild(tempInput);
+            });
+
+            safeOn('btn-generate-sync-code', 'click', () => {
+                if (!syncCodeInput) return;
+                syncCodeInput.value = generateSyncCode();
+                syncCodeInput.focus();
+            });
+
+            safeOn('sync-code-form', 'submit', (e) => {
+                e.preventDefault();
+                if (!syncCodeInput) return;
+                const cleaned = sanitizeSyncCode(syncCodeInput.value);
+                if (!cleaned || cleaned.length < 4) {
+                    showToast('Inserisci un codice di almeno 4 caratteri', 'error');
+                    return;
+                }
+                state.syncCode = cleaned;
+                try {
+                    localStorage.setItem(SYNC_CODE_STORAGE_KEY, state.syncCode);
+                } catch (err) {}
+                if (currentSyncCodeEl) currentSyncCodeEl.textContent = state.syncCode;
+                syncCodeInput.value = '';
+                saveState();
+                closeSyncModal();
+                showToast(`Codice "${state.syncCode}" impostato`, 'success');
+            });
+
+            const toggleNewSubjectPanel = (forceOpen = null) => {
+                if (!newSubjectPanel) return;
+                const shouldOpen = forceOpen !== null ? forceOpen : newSubjectPanel.classList.contains('hidden');
+                if (shouldOpen) {
+                    newSubjectPanel.classList.remove('hidden');
+                    if (btnToggleNewSubject) btnToggleNewSubject.setAttribute('aria-expanded', 'true');
+                    if (subjectNameInput) subjectNameInput.focus();
+                } else {
+                    newSubjectPanel.classList.add('hidden');
+                    if (btnToggleNewSubject) btnToggleNewSubject.setAttribute('aria-expanded', 'false');
+                }
+            };
+
+            safeOn(btnToggleNewSubject, 'click', () => toggleNewSubjectPanel());
+            safeOn(btnCloseNewSubject, 'click', () => toggleNewSubjectPanel(false));
+
+            safeOn(addSubjectForm, 'submit', (e) => {
+                e.preventDefault();
+                if (!subjectNameInput) return;
+                addSubject(subjectNameInput.value);
+                subjectNameInput.value = '';
+                toggleNewSubjectPanel(false);
+            });
+
+            safeOn(quickGradeSubjectSelect, 'change', populateQuickGradeOptions);
+
+            safeOn(quickAddGradeForm, 'submit', (e) => {
+                e.preventDefault();
+                if (!quickGradeSubjectSelect || !quickGradeValueSelect || !quickGradeTypeSelect) return;
+                const selectedSubjectId = quickGradeSubjectSelect.value;
+                if (!selectedSubjectId) {
+                    showToast('Aggiungi prima una materia', 'error');
+                    return;
+                }
+                addGrade(selectedSubjectId, quickGradeValueSelect.value, quickGradeTypeSelect.value);
+            });
+
+            safeOn('btn-theme', 'click', () => {
+                state.darkMode = !state.darkMode;
+                saveState();
+                applyTheme();
+            });
+
+            safeOn('btn-export', 'click', exportBackup);
+
+            const importInput = document.getElementById('import-file-input');
+            safeOn('btn-import', 'click', () => {
+                if (importInput) importInput.click();
+            });
+            safeOn(importInput, 'change', importBackup);
+
+            safeOn('btn-empty-restore', 'click', () => {
+                state.subjects = JSON.parse(JSON.stringify(DEFAULT_SUBJECTS));
+                saveState();
+                render();
+                showToast('Materie predefinite ripristinate', 'success');
+            });
+
+            const confirmModal = document.getElementById('confirm-modal');
+            safeOn('btn-reset', 'click', () => {
+                if (confirmModal) {
+                    confirmModal.classList.remove('hidden');
+                    confirmModal.classList.add('flex');
+                }
+            });
+
+            safeOn('btn-cancel-reset', 'click', () => {
+                if (confirmModal) {
+                    confirmModal.classList.add('hidden');
+                    confirmModal.classList.remove('flex');
+                }
+            });
+
+            safeOn('btn-confirm-reset', 'click', () => {
+                state.subjects = JSON.parse(JSON.stringify(DEFAULT_SUBJECTS));
+                saveState();
+                render();
+                if (confirmModal) {
+                    confirmModal.classList.add('hidden');
+                    confirmModal.classList.remove('flex');
+                }
+                showToast('Voti cancellati e materie ripristinate', 'info');
+            });
+        }
+
+        function escapeHtml(unsafe) {
+            return String(unsafe)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        window.deleteSubject = deleteSubject;
+        window.deleteGrade = deleteGrade;
+        window.updateSubjectTarget = updateSubjectTarget;
+        window.startRenameSubject = startRenameSubject;
+        window.cancelRenameSubject = cancelRenameSubject;
+        window.confirmRenameSubject = confirmRenameSubject;
+        window.handleRenameKeydown = handleRenameKeydown;
+        window.handleAddGradeSubmit = handleAddGradeSubmit;
+
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
