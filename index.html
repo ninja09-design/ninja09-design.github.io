@@ -22,6 +22,14 @@
         .animate-fade-in {
             animation: fadeIn 0.3s ease-out forwards;
         }
+        /* Nasconde l'icona nativa del browser quando usiamo il pulsante calendario dedicato a destra */
+        input[type="date"].has-custom-picker::-webkit-calendar-picker-indicator {
+            opacity: 0;
+            width: 0;
+            padding: 0;
+            margin: 0;
+            pointer-events: none;
+        }
         /* Custom scrollbar */
         ::-webkit-scrollbar {
             width: 6px;
@@ -173,16 +181,16 @@
             </div>
         </section>
 
-        <!-- Barra Aggiunta Voti e Nuova Materia -->
-        <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm mb-8">
-            <form id="quick-add-grade-form" class="flex flex-col sm:flex-row gap-3">
-                <div class="flex items-center gap-2 flex-1">
-                    <div class="relative flex-1">
+        <!-- Barra Aggiunta Voti (Tutte le Materie) e Nuova Materia -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm mb-8 overflow-hidden">
+            <form id="quick-add-grade-form" class="flex flex-col xl:flex-row xl:items-center gap-3 min-w-0">
+                <div class="flex items-center gap-2 flex-1 min-w-0">
+                    <div class="relative flex-1 min-w-0">
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                             <i class="ph ph-book-open text-lg"></i>
                         </div>
                         <select id="quick-grade-subject" aria-label="Seleziona materia" required
-                            class="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                            class="w-full min-w-0 pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
                             <!-- Opzioni materie popolate dinamicamente -->
                         </select>
                     </div>
@@ -191,18 +199,31 @@
                         <i class="ph-bold ph-folder-plus text-lg"></i>
                     </button>
                 </div>
-                <select id="quick-grade-value" aria-label="Seleziona voto" required
-                    class="w-full sm:w-44 px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
-                    <!-- Opzioni voti popolate dinamicamente -->
-                </select>
-                <select id="quick-grade-type" aria-label="Tipo prova"
-                    class="w-full sm:w-32 px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
-                    <option value="Scritto">Scritto</option>
-                    <option value="Orale">Orale</option>
-                </select>
-                <input type="date" id="quick-grade-date" aria-label="Data voto"
-                    class="w-full sm:w-40 px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
-                <button type="submit" class="px-5 py-2.5 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 active:scale-[0.99] text-white font-semibold rounded-xl text-sm transition shadow-sm flex items-center justify-center gap-2 whitespace-nowrap">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:flex xl:items-center gap-2.5 min-w-0">
+                    <select id="quick-grade-value" aria-label="Seleziona voto" required
+                        class="w-full min-w-0 xl:w-36 px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                        <!-- Opzioni voti popolate dinamicamente -->
+                    </select>
+
+                    <select id="quick-grade-type" aria-label="Tipo prova"
+                        class="w-full min-w-0 xl:w-28 px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                        <option value="Scritto">Scritto</option>
+                        <option value="Orale">Orale</option>
+                    </select>
+
+                    <!-- Selettore Data con pulsante calendario a destra, ben contenuto nel riquadro -->
+                    <div class="flex items-center w-full max-w-full min-w-0 xl:w-44 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-blue-500 transition">
+                        <input type="date" id="quick-grade-date" aria-label="Data voto"
+                            class="has-custom-picker flex-1 min-w-0 w-full px-3 py-2.5 bg-transparent text-sm text-slate-600 dark:text-slate-300 focus:outline-none">
+                        <button type="button" onclick="openDatePicker('quick-grade-date')" title="Apri calendario" aria-label="Apri calendario"
+                            class="px-2.5 py-2.5 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-900 transition shrink-0 flex items-center justify-center border-l border-slate-200/70 dark:border-slate-800/80">
+                            <i class="ph-bold ph-calendar-blank text-base"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full xl:w-auto px-5 py-2.5 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 active:scale-[0.99] text-white font-semibold rounded-xl text-sm transition shadow-sm flex items-center justify-center gap-2 whitespace-nowrap shrink-0">
                     <i class="ph-bold ph-plus-circle"></i>
                     Aggiungi Voto
                 </button>
@@ -511,6 +532,23 @@
             }
         }
 
+        // Apre il selettore calendario nativo per un input[type="date"] tramite ID o riferimento diretto
+        function openDatePicker(inputOrId) {
+            const inputEl = typeof inputOrId === 'string'
+                ? document.getElementById(inputOrId)
+                : inputOrId;
+            if (!inputEl) return;
+
+            inputEl.focus();
+            if (typeof inputEl.showPicker === 'function') {
+                try {
+                    inputEl.showPicker();
+                    return;
+                } catch (e) {}
+            }
+            inputEl.click();
+        }
+
         function generateSyncCode() {
             const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
             let part1 = '';
@@ -807,7 +845,6 @@
                 const remoteSig = JSON.stringify(remotePayload);
 
                 if (isInitial) {
-                    // Al primo avvio, se ci sono dati remoti e nessun dato locale personalizzato, importa quelli remoti
                     const hasLocalGrades = state.subjects.some(s => Array.isArray(s.grades) && s.grades.length > 0);
                     const remoteHasGrades = Array.isArray(remotePayload && remotePayload.s)
                         ? remotePayload.s.some(item => Array.isArray(item[3]) && item[3].length > 0)
@@ -1357,7 +1394,6 @@
                 }
             });
 
-            // Costruisce la progressione passo-passo man mano che vengono aggiunti i voti (esclusa Religione)
             for (let step = 0; step < maxGradeCount; step++) {
                 let addedInStep = false;
                 eligibleSubjects.forEach(sub => {
@@ -1592,6 +1628,7 @@
                     ? '--'
                     : (isReligione ? formatReligioneJudgment(avg) : avg.toFixed(2));
                 const avgFontSizeClass = isReligione && avg !== null ? 'text-lg' : 'text-2xl';
+                const cardDateInputId = `card-date-${subject.id}`;
 
                 const card = document.createElement('div');
                 card.className = `bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 border-t-4 ${borderTopClass} shadow-sm flex flex-col justify-between p-5 animate-fade-in`;
@@ -1661,17 +1698,23 @@
 
                     <!-- Form Aggiunta Rapida Voto -->
                     <form onsubmit="handleAddGradeSubmit(event, '${subject.id}')" class="pt-3 border-t border-slate-100 dark:border-slate-800/80 space-y-2">
-                        <div class="flex gap-2">
+                        <div class="flex flex-wrap sm:flex-nowrap gap-2 min-w-0">
                             <select name="gradeValue" aria-label="Seleziona voto" required
                                 class="flex-1 min-w-0 px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500">
                                 ${getGradeOptionsHtml(isReligione ? 'Ottimo' : '6', subject)}
                             </select>
-                            <select name="gradeType" aria-label="Tipo prova" class="px-2.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 focus:outline-none">
+                            <select name="gradeType" aria-label="Tipo prova" class="px-2.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 focus:outline-none shrink-0">
                                 <option value="Scritto">Scritto</option>
                                 <option value="Orale">Orale</option>
                             </select>
-                            <input type="date" name="gradeDate" value="${getTodayIsoDate()}" aria-label="Data voto"
-                                class="px-2.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <div class="flex items-center flex-1 sm:flex-initial min-w-0 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-blue-500">
+                                <input id="${cardDateInputId}" type="date" name="gradeDate" value="${getTodayIsoDate()}" aria-label="Data voto"
+                                    class="has-custom-picker flex-1 min-w-0 px-2.5 py-2 bg-transparent text-xs text-slate-600 dark:text-slate-300 focus:outline-none">
+                                <button type="button" onclick="openDatePicker('${cardDateInputId}')" title="Apri calendario" aria-label="Apri calendario"
+                                    class="px-2 py-2 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-900 transition shrink-0 flex items-center justify-center border-l border-slate-200/70 dark:border-slate-800/80">
+                                    <i class="ph-bold ph-calendar-blank text-sm"></i>
+                                </button>
+                            </div>
                         </div>
                         <button type="submit" class="w-full py-2.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.99] text-white rounded-xl text-xs font-bold tracking-wide transition shadow-md shadow-blue-600/25 ring-1 ring-inset ring-white/20 flex items-center justify-center gap-1.5">
                             <i class="ph-bold ph-plus-circle text-base"></i>
@@ -1915,6 +1958,7 @@
         window.confirmRenameSubject = confirmRenameSubject;
         window.handleRenameKeydown = handleRenameKeydown;
         window.handleAddGradeSubmit = handleAddGradeSubmit;
+        window.openDatePicker = openDatePicker;
 
         window.addEventListener('DOMContentLoaded', init);
     </script>
