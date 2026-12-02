@@ -116,20 +116,35 @@
         <!-- Dashboard Statistiche Generali -->
         <section class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 mb-8">
             <!-- Card 1: Media Generale -->
-            <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm relative overflow-hidden">
-                <div class="flex justify-between items-start mb-4">
-                    <div>
-                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Media Generale</span>
-                        <div class="flex items-baseline gap-2 mt-1">
-                            <h2 id="overall-avg" class="text-4xl font-extrabold text-slate-900 dark:text-white">--</h2>
-                            <span id="overall-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">Nessun voto</span>
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm relative overflow-hidden flex flex-col justify-between">
+                <div>
+                    <div class="flex justify-between items-start mb-3">
+                        <div>
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Media Generale</span>
+                            <div class="flex items-baseline gap-2 mt-1">
+                                <h2 id="overall-avg" class="text-4xl font-extrabold text-slate-900 dark:text-white">--</h2>
+                                <span id="overall-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">Nessun voto</span>
+                            </div>
+                        </div>
+                        <div id="overall-icon-bg" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500">
+                            <i class="ph-bold ph-chart-line-up text-xl"></i>
                         </div>
                     </div>
-                    <div id="overall-icon-bg" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500">
-                        <i class="ph-bold ph-chart-line-up text-xl"></i>
+                    <p id="overall-subtext" class="text-xs text-slate-500 dark:text-slate-400 mb-3">Aggiungi una materia e dei voti per iniziare.</p>
+                </div>
+
+                <!-- Grafico Andamento Media Generale -->
+                <div class="pt-3 border-t border-slate-100 dark:border-slate-800/80">
+                    <div class="flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500 mb-1.5">
+                        <span class="font-semibold uppercase tracking-wider">Andamento media</span>
+                        <span id="overall-trend-label" class="font-medium text-slate-500 dark:text-slate-400">In attesa di voti</span>
+                    </div>
+                    <div class="w-full h-24 rounded-xl bg-slate-50/90 dark:bg-slate-950/70 border border-slate-200/60 dark:border-slate-800/80 px-2 py-1.5">
+                        <svg id="overall-trend-chart" viewBox="0 0 320 84" class="w-full h-full overflow-visible" role="img" aria-label="Grafico andamento media generale">
+                            <text x="160" y="46" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="Inter, sans-serif">Nessun dato di andamento disponibile</text>
+                        </svg>
                     </div>
                 </div>
-                <p id="overall-subtext" class="text-xs text-slate-500 dark:text-slate-400">Aggiungi una materia e dei voti per iniziare.</p>
             </div>
 
             <!-- Card 2: Riepilogo Materie (Base 6.0) -->
@@ -410,6 +425,8 @@
         const overallAvgEl = document.getElementById('overall-avg');
         const overallBadgeEl = document.getElementById('overall-badge');
         const overallSubtextEl = document.getElementById('overall-subtext');
+        const overallTrendChartEl = document.getElementById('overall-trend-chart');
+        const overallTrendLabelEl = document.getElementById('overall-trend-label');
         const countPassingEl = document.getElementById('count-passing');
         const countFailingEl = document.getElementById('count-failing');
         const totalGradesCountEl = document.getElementById('total-grades-count');
@@ -1255,6 +1272,7 @@
             totalGradesCountEl.textContent = `${allGrades.length} vot${allGrades.length === 1 ? 'o' : 'i'} registrat${allGrades.length === 1 ? 'o' : 'i'} in ${state.subjects.length} materi${state.subjects.length === 1 ? 'a' : 'e'}`;
 
             const subjectsWithGrades = state.subjects.filter(s => s.grades.length > 0);
+            renderOverallTrendChart(subjectsWithGrades);
 
             if (subjectsWithGrades.length === 0) {
                 overallAvgEl.textContent = '--';
@@ -1278,6 +1296,145 @@
                 overallBadgeEl.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400';
                 overallSubtextEl.textContent = `Media calcolata su ${subjectsWithGrades.length} materi${subjectsWithGrades.length === 1 ? 'a' : 'e'}.`;
             }
+        }
+
+        function renderOverallTrendChart(subjectsWithGrades) {
+            if (!overallTrendChartEl) return;
+
+            const timeline = [];
+            const runningSubjectGrades = new Map();
+
+            state.subjects.forEach(sub => {
+                runningSubjectGrades.set(sub.id, []);
+            });
+
+            let maxGradeCount = 0;
+            state.subjects.forEach(sub => {
+                if (Array.isArray(sub.grades) && sub.grades.length > maxGradeCount) {
+                    maxGradeCount = sub.grades.length;
+                }
+            });
+
+            // Costruisce la progressione passo-passo man mano che vengono aggiunti i voti
+            for (let step = 0; step < maxGradeCount; step++) {
+                let addedInStep = false;
+                state.subjects.forEach(sub => {
+                    if (Array.isArray(sub.grades) && sub.grades[step]) {
+                        runningSubjectGrades.get(sub.id).push(sub.grades[step].value);
+                        addedInStep = true;
+                    }
+                });
+
+                if (addedInStep) {
+                    const activeAvgs = [];
+                    runningSubjectGrades.forEach(vals => {
+                        if (vals.length > 0) {
+                            const sum = vals.reduce((acc, v) => acc + v, 0);
+                            activeAvgs.push(sum / vals.length);
+                        }
+                    });
+                    if (activeAvgs.length > 0) {
+                        const stepAvg = activeAvgs.reduce((acc, v) => acc + v, 0) / activeAvgs.length;
+                        timeline.push(Number(stepAvg.toFixed(2)));
+                    }
+                }
+            }
+
+            if (timeline.length === 0) {
+                if (overallTrendLabelEl) {
+                    overallTrendLabelEl.textContent = 'In attesa di voti';
+                }
+                overallTrendChartEl.innerHTML = `
+                    <text x="160" y="46" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="Inter, sans-serif">
+                        Aggiungi voti per vedere l'andamento
+                    </text>
+                `;
+                return;
+            }
+
+            if (timeline.length === 1) {
+                timeline.push(timeline[0]);
+            }
+
+            const firstVal = timeline[0];
+            const lastVal = timeline[timeline.length - 1];
+            const delta = lastVal - firstVal;
+
+            if (overallTrendLabelEl) {
+                if (Math.abs(delta) < 0.01) {
+                    overallTrendLabelEl.textContent = `Stabile (${lastVal.toFixed(2)})`;
+                    overallTrendLabelEl.className = 'font-medium text-slate-500 dark:text-slate-400';
+                } else if (delta > 0) {
+                    overallTrendLabelEl.textContent = `+${delta.toFixed(2)} (${firstVal.toFixed(2)} → ${lastVal.toFixed(2)})`;
+                    overallTrendLabelEl.className = 'font-semibold text-emerald-600 dark:text-emerald-400';
+                } else {
+                    overallTrendLabelEl.textContent = `${delta.toFixed(2)} (${firstVal.toFixed(2)} → ${lastVal.toFixed(2)})`;
+                    overallTrendLabelEl.className = 'font-semibold text-rose-600 dark:text-rose-400';
+                }
+            }
+
+            const width = 320;
+            const height = 84;
+            const padLeft = 24;
+            const padRight = 10;
+            const padTop = 10;
+            const padBottom = 16;
+            const plotW = width - padLeft - padRight;
+            const plotH = height - padTop - padBottom;
+
+            const rawMin = Math.min(...timeline, 5);
+            const rawMax = Math.max(...timeline, 7);
+            const minVal = Math.max(1, Math.floor((rawMin - 0.5) * 2) / 2);
+            const maxVal = Math.min(10, Math.ceil((rawMax + 0.5) * 2) / 2);
+            const span = Math.max(0.5, maxVal - minVal);
+
+            const toX = (idx) => {
+                if (timeline.length <= 1) return padLeft + plotW / 2;
+                return padLeft + (idx / (timeline.length - 1)) * plotW;
+            };
+
+            const toY = (val) => {
+                const clamped = Math.max(minVal, Math.min(maxVal, val));
+                const ratio = (clamped - minVal) / span;
+                return padTop + (1 - ratio) * plotH;
+            };
+
+            const strokeColor = lastVal >= 6 ? '#10b981' : '#f43f5e';
+            const fillColor = lastVal >= 6 ? '#10b981' : '#f43f5e';
+
+            const points = timeline.map((v, i) => [toX(i), toY(v)]);
+            const linePath = points
+                .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt[0].toFixed(1)} ${pt[1].toFixed(1)}`)
+                .join(' ');
+
+            const areaPath = `${linePath} L ${points[points.length - 1][0].toFixed(1)} ${(padTop + plotH).toFixed(1)} L ${points[0][0].toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`;
+
+            const hasSixLine = 6 >= minVal && 6 <= maxVal;
+            const sixY = toY(6).toFixed(1);
+
+            const circlesHtml = points.map((pt, i) => {
+                const isLast = i === points.length - 1;
+                return `<circle cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="${isLast ? '3.5' : '2.2'}" fill="${isLast ? strokeColor : '#ffffff'}" stroke="${strokeColor}" stroke-width="1.8" />`;
+            }).join('');
+
+            overallTrendChartEl.innerHTML = `
+                <defs>
+                    <linearGradient id="overallTrendGradient" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="${fillColor}" stop-opacity="0.25" />
+                        <stop offset="100%" stop-color="${fillColor}" stop-opacity="0.0" />
+                    </linearGradient>
+                </defs>
+                <text x="${padLeft - 4}" y="${(padTop + 4).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="9" font-family="Inter, sans-serif">${maxVal.toFixed(1)}</text>
+                <text x="${padLeft - 4}" y="${(padTop + plotH).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="9" font-family="Inter, sans-serif">${minVal.toFixed(1)}</text>
+                ${hasSixLine ? `
+                    <line x1="${padLeft}" y1="${sixY}" x2="${width - padRight}" y2="${sixY}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3 3" opacity="0.55" />
+                ` : ''}
+                <path d="${areaPath}" fill="url(#overallTrendGradient)" />
+                <path d="${linePath}" fill="none" stroke="${strokeColor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                ${circlesHtml}
+                <text x="${padLeft}" y="${height - 2}" text-anchor="start" fill="#94a3b8" font-size="9" font-family="Inter, sans-serif">Inizio</text>
+                <text x="${width - padRight}" y="${height - 2}" text-anchor="end" fill="#94a3b8" font-size="9" font-family="Inter, sans-serif">Ora (${lastVal.toFixed(2)})</text>
+            `;
         }
 
         function renderSubjectCards() {
