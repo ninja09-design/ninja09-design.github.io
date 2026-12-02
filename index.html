@@ -80,8 +80,8 @@
             <div class="flex items-center gap-2 self-end sm:self-auto">
                 <!-- Indicatore Salvataggio -->
                 <div id="sync-status" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shadow-sm">
-                    <i id="sync-icon" class="ph-fill ph-check-circle text-emerald-500 text-base"></i>
-                    <span id="sync-text" class="hidden sm:inline">Salvato</span>
+                    <i id="sync-icon" class="ph-fill ph-cookie text-emerald-500 text-base"></i>
+                    <span id="sync-text" class="hidden sm:inline">Salvato nei cookie</span>
                 </div>
 
                 <!-- Pulsante Sincronizzazione Dispositivi -->
@@ -255,7 +255,7 @@
             </div>
 
             <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
-                Usa lo stesso <strong>codice di sincronizzazione</strong> sul computer e sul telefono per collegare i dispositivi, oppure usa <strong>Esporta / Importa</strong> per trasferire il file `.json`.
+                Inserisci lo <strong>stesso codice</strong> su PC e telefono: i voti e le materie si salveranno e si aggiorneranno <strong>in automatico da entrambe le parti</strong> tramite cloud (oltre a restare salvati nei cookie e in locale).
             </p>
 
             <div class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3 mb-4">
@@ -283,7 +283,7 @@
                         Nuovo codice casuale
                     </button>
                     <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition shadow-sm">
-                        Collega e Sincronizza
+                        Salva codice
                     </button>
                 </div>
             </form>
@@ -314,16 +314,17 @@
     <script>
         /**
          * Logica Applicazione Registro Voti & Calcolo Sufficienza
-         * Gestisce stato, salvataggio locale in localStorage + cookie e calcoli matematici.
+         * Salvataggio principale su Cookie (con chunking automatico per GitHub Pages) e backup locale.
          */
 
         const COOKIE_NAME = 'libretto_scolastico_data';
         const STORAGE_KEY = 'libretto_scolastico_v1';
         const BACKUP_STORAGE_KEY = 'libretto_scolastico_backup_v1';
         const SYNC_CODE_STORAGE_KEY = 'libretto_scolastico_sync_code_v1';
+        const CLOUD_API_BASE = 'https://mantledb.sh/v2';
+        const CLOUD_POLL_MS = 12000;
         const COOKIE_DAYS = 365;
 
-        // Materie predefinite (include Ed. Fisica e le nuove Ed. Civica e Religione)
         const DEFAULT_SUBJECTS = [
             { id: 'sub-1', name: 'Italiano', target: 6.0, grades: [] },
             { id: 'sub-2', name: 'Matematica', target: 6.0, grades: [] },
@@ -339,7 +340,6 @@
             { id: 'sub-12', name: 'Religione', target: 6.0, grades: [] }
         ];
 
-        // Scala giudizi per Religione
         const RELIGIONE_GRADES = [
             { label: 'Moltissimo', value: 'Moltissimo', numeric: 10 },
             { label: 'Molto', value: 'Molto', numeric: 9.5 },
@@ -350,7 +350,6 @@
             { label: 'Insufficiente', value: 'Insufficiente', numeric: 5 }
         ];
 
-        // Scala voti numerici per le altre materie
         const GRADE_OPTIONS = [
             { label: '10', value: '10' },
             { label: '10- (9.75)', value: '10-' },
@@ -392,6 +391,10 @@
             syncCode: ''
         };
 
+        let lastSyncedSignature = '';
+        let isCloudSyncing = false;
+        let cloudPollTimer = null;
+
         // --- ELEMENTI DOM ---
         const subjectsContainer = document.getElementById('subjects-container');
         const emptyState = document.getElementById('empty-state');
@@ -426,9 +429,9 @@
             applyTheme();
             render();
             setupEventListeners();
+            startAutoCloudSync();
         }
 
-        // Aggiunge automaticamente eventuali materie predefinite mancanti (es. Ed. Civica e Religione)
         function ensureMissingDefaultSubjects() {
             let added = false;
             DEFAULT_SUBJECTS.forEach(defSub => {
@@ -472,10 +475,12 @@
         }
 
         function ensureSyncCode() {
-            let savedCode = '';
-            try {
-                savedCode = localStorage.getItem(SYNC_CODE_STORAGE_KEY) || '';
-            } catch (e) {}
+            let savedCode = getCookie(`${COOKIE_NAME}_code`) || '';
+            if (!savedCode) {
+                try {
+                    savedCode = localStorage.getItem(SYNC_CODE_STORAGE_KEY) || '';
+                } catch (e) {}
+            }
 
             const cleanSaved = sanitizeSyncCode(savedCode);
             if (cleanSaved) {
@@ -484,6 +489,7 @@
                 state.syncCode = generateSyncCode();
             }
 
+            setCookie(`${COOKIE_NAME}_code`, state.syncCode, COOKIE_DAYS);
             try {
                 localStorage.setItem(SYNC_CODE_STORAGE_KEY, state.syncCode);
             } catch (e) {}
@@ -493,7 +499,7 @@
             }
         }
 
-        // --- SALVATAGGIO LOCALE (LocalStorage + Cookie Compatti) ---
+        // --- SALVATAGGIO TRAMITE COOKIE SU GITHUB PAGES ---
         function setCookie(name, value, days) {
             try {
                 const date = new Date();
@@ -518,6 +524,60 @@
                 }
             } catch (e) {}
             return null;
+        }
+
+        function deleteCookie(name) {
+            try {
+                const isHttps = window.location.protocol === 'https:';
+                const sameSite = isHttps ? "; SameSite=None; Secure" : "; SameSite=Lax";
+                document.cookie = name + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/" + sameSite;
+            } catch (e) {}
+        }
+
+        // Suddivide in più cookie compatti per superare il limite di ~4KB per singolo cookie
+        function saveCookiesChunked(payload) {
+            const CHUNK_SIZE = 3200;
+            const encoded = encodeURIComponent(payload);
+            const totalChunks = Math.max(1, Math.ceil(encoded.length / CHUNK_SIZE));
+
+            for (let i = 0; i < 20; i++) {
+                deleteCookie(`${COOKIE_NAME}_${i}`);
+            }
+            deleteCookie(`${COOKIE_NAME}_meta`);
+
+            let allWritten = true;
+            for (let i = 0; i < totalChunks; i++) {
+                const sliceEncoded = encoded.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+                const sliceRaw = decodeURIComponent(sliceEncoded);
+                setCookie(`${COOKIE_NAME}_${i}`, sliceRaw, COOKIE_DAYS);
+                if (getCookie(`${COOKIE_NAME}_${i}`) === null) {
+                    allWritten = false;
+                }
+            }
+
+            setCookie(`${COOKIE_NAME}_meta`, String(totalChunks), COOKIE_DAYS);
+            if (getCookie(`${COOKIE_NAME}_meta`) === null) {
+                allWritten = false;
+            }
+
+            return allWritten;
+        }
+
+        function loadCookiesChunked() {
+            const meta = getCookie(`${COOKIE_NAME}_meta`);
+            if (meta !== null) {
+                const count = parseInt(meta, 10);
+                if (!isNaN(count) && count > 0) {
+                    let combined = '';
+                    for (let i = 0; i < count; i++) {
+                        const part = getCookie(`${COOKIE_NAME}_${i}`);
+                        if (part === null) return null;
+                        combined += part;
+                    }
+                    if (combined) return combined;
+                }
+            }
+            return getCookie(COOKIE_NAME);
         }
 
         function serializeCompact() {
@@ -568,36 +628,199 @@
             const text = document.getElementById('sync-text');
             if (!icon || !text) return;
 
-            if (status === 'saved') {
-                icon.className = 'ph-fill ph-check-circle text-emerald-500 text-base';
-                text.textContent = 'Salvato in locale';
+            if (status === 'syncing') {
+                icon.className = 'ph-bold ph-arrows-clockwise text-indigo-500 text-base animate-spin';
+                text.textContent = 'Sincronizzazione...';
+            } else if (status === 'cloud-synced') {
+                icon.className = 'ph-fill ph-cloud-check text-emerald-500 text-base';
+                text.textContent = 'Sincronizzato PC + Tel';
+            } else if (status === 'saved') {
+                icon.className = 'ph-fill ph-cookie text-emerald-500 text-base';
+                text.textContent = 'Salvato nei cookie';
             } else if (status === 'error') {
                 icon.className = 'ph-fill ph-warning-circle text-amber-500 text-base';
                 text.textContent = 'Usa Esporta per salvare';
             }
         }
 
+        function getStateSignature() {
+            return serializeCompact();
+        }
+
+        function applyRemotePayload(rawOrObj, showNotification = false) {
+            try {
+                const rawStr = typeof rawOrObj === 'string' ? rawOrObj : JSON.stringify(rawOrObj);
+                if (!rawStr || rawStr === lastSyncedSignature) return false;
+
+                const parsed = JSON.parse(rawStr);
+                const payloadObj = (parsed && typeof parsed === 'object' && parsed.payload)
+                    ? parsed.payload
+                    : parsed;
+
+                const tempState = {
+                    subjects: state.subjects,
+                    darkMode: state.darkMode
+                };
+
+                const tempJson = JSON.stringify(payloadObj);
+                const testParsed = JSON.parse(tempJson);
+                if (!testParsed || (!Array.isArray(testParsed.s) && !Array.isArray(testParsed.subjects))) {
+                    return false;
+                }
+
+                const prevSubjects = state.subjects;
+                const prevDark = state.darkMode;
+
+                if (!deserializeData(tempJson)) {
+                    state.subjects = prevSubjects;
+                    state.darkMode = prevDark;
+                    return false;
+                }
+
+                ensureMissingDefaultSubjects();
+                const compactPayload = serializeCompact();
+                saveCookiesChunked(compactPayload);
+                try {
+                    localStorage.setItem(STORAGE_KEY, compactPayload);
+                    localStorage.setItem(BACKUP_STORAGE_KEY, compactPayload);
+                } catch (e) {}
+
+                lastSyncedSignature = compactPayload;
+                populateQuickGradeOptions();
+                applyTheme();
+                render();
+                updateSyncUI('cloud-synced');
+
+                if (showNotification) {
+                    showToast('Voti aggiornati automaticamente dall\'altro dispositivo!', 'info');
+                }
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        async function pushToCloud(force = false) {
+            if (!state.syncCode || isCloudSyncing) return;
+            const currentSig = getStateSignature();
+            if (!force && currentSig === lastSyncedSignature) {
+                updateSyncUI('cloud-synced');
+                return;
+            }
+
+            isCloudSyncing = true;
+            updateSyncUI('syncing');
+
+            try {
+                const endpoint = `${CLOUD_API_BASE}/${encodeURIComponent(state.syncCode)}/libretto`;
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        updatedAt: Date.now(),
+                        payload: JSON.parse(currentSig)
+                    })
+                });
+
+                if (response.ok) {
+                    lastSyncedSignature = currentSig;
+                    updateSyncUI('cloud-synced');
+                } else {
+                    updateSyncUI('saved');
+                }
+            } catch (e) {
+                updateSyncUI('saved');
+            } finally {
+                isCloudSyncing = false;
+            }
+        }
+
+        async function pullFromCloud(isInitial = false) {
+            if (!state.syncCode || isCloudSyncing) return;
+
+            try {
+                const endpoint = `${CLOUD_API_BASE}/${encodeURIComponent(state.syncCode)}/libretto`;
+                const response = await fetch(endpoint, { method: 'GET', cache: 'no-store' });
+                if (!response.ok) {
+                    if (isInitial) {
+                        await pushToCloud(true);
+                    }
+                    return;
+                }
+
+                const remoteDoc = await response.json();
+                const remotePayload = remoteDoc && remoteDoc.payload ? remoteDoc.payload : remoteDoc;
+                const remoteSig = JSON.stringify(remotePayload);
+
+                if (isInitial) {
+                    // Al primo avvio, se ci sono dati remoti e nessun dato locale personalizzato, importa quelli remoti
+                    const hasLocalGrades = state.subjects.some(s => Array.isArray(s.grades) && s.grades.length > 0);
+                    const remoteHasGrades = Array.isArray(remotePayload && remotePayload.s)
+                        ? remotePayload.s.some(item => Array.isArray(item[3]) && item[3].length > 0)
+                        : (Array.isArray(remotePayload && remotePayload.subjects)
+                            ? remotePayload.subjects.some(sub => Array.isArray(sub.grades) && sub.grades.length > 0)
+                            : false);
+
+                    if (!hasLocalGrades && remoteHasGrades) {
+                        applyRemotePayload(remotePayload, false);
+                    } else {
+                        lastSyncedSignature = getStateSignature();
+                        await pushToCloud(true);
+                    }
+                } else if (remoteSig && remoteSig !== lastSyncedSignature) {
+                    applyRemotePayload(remotePayload, true);
+                } else {
+                    updateSyncUI('cloud-synced');
+                }
+            } catch (e) {
+                if (isInitial) {
+                    updateSyncUI('saved');
+                }
+            }
+        }
+
+        function startAutoCloudSync() {
+            if (cloudPollTimer) {
+                clearInterval(cloudPollTimer);
+            }
+            pullFromCloud(true);
+
+            cloudPollTimer = setInterval(() => {
+                if (document.visibilityState === 'visible') {
+                    pullFromCloud(false);
+                }
+            }, CLOUD_POLL_MS);
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                    pullFromCloud(false);
+                }
+            });
+        }
+
         function loadState() {
             let loaded = false;
-            try {
-                const localRaw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(BACKUP_STORAGE_KEY);
-                if (localRaw && deserializeData(localRaw)) {
-                    loaded = true;
-                }
-            } catch (e) {}
+
+            const cookieRaw = loadCookiesChunked();
+            if (cookieRaw) {
+                try {
+                    if (deserializeData(cookieRaw)) {
+                        loaded = true;
+                    }
+                } catch (e) {}
+            }
 
             if (!loaded) {
-                const cookieRaw = getCookie(COOKIE_NAME);
-                if (cookieRaw) {
-                    try {
-                        if (deserializeData(cookieRaw)) {
-                            loaded = true;
-                        }
-                    } catch (e) {}
-                }
+                try {
+                    const localRaw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(BACKUP_STORAGE_KEY);
+                    if (localRaw && deserializeData(localRaw)) {
+                        loaded = true;
+                    }
+                } catch (e) {}
             }
 
             if (loaded) {
+                lastSyncedSignature = getStateSignature();
                 updateSyncUI('saved');
             } else {
                 saveState();
@@ -606,23 +829,16 @@
 
         function saveState() {
             const compactPayload = serializeCompact();
-            let savedOk = false;
+            const cookieSaved = saveCookiesChunked(compactPayload);
 
             try {
                 localStorage.setItem(STORAGE_KEY, compactPayload);
                 localStorage.setItem(BACKUP_STORAGE_KEY, compactPayload);
-                if (localStorage.getItem(STORAGE_KEY) !== null) {
-                    savedOk = true;
-                }
             } catch (e) {}
 
-            setCookie(COOKIE_NAME, compactPayload, COOKIE_DAYS);
-            if (getCookie(COOKIE_NAME) !== null) {
-                savedOk = true;
-            }
-
-            updateSyncUI(savedOk ? 'saved' : 'error');
-            return savedOk;
+            updateSyncUI(cookieSaved ? 'saved' : 'error');
+            pushToCloud(false);
+            return cookieSaved;
         }
 
         function exportBackup() {
@@ -1372,14 +1588,17 @@
                     return;
                 }
                 state.syncCode = cleaned;
+                setCookie(`${COOKIE_NAME}_code`, state.syncCode, COOKIE_DAYS);
                 try {
                     localStorage.setItem(SYNC_CODE_STORAGE_KEY, state.syncCode);
                 } catch (err) {}
                 if (currentSyncCodeEl) currentSyncCodeEl.textContent = state.syncCode;
                 syncCodeInput.value = '';
+                lastSyncedSignature = '';
                 saveState();
+                pullFromCloud(true);
                 closeSyncModal();
-                showToast(`Codice "${state.syncCode}" impostato`, 'success');
+                showToast(`Codice "${state.syncCode}" attivo: sincronizzazione automatica avviata`, 'success');
             });
 
             const toggleNewSubjectPanel = (forceOpen = null) => {
