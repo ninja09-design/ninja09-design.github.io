@@ -200,6 +200,8 @@
                     <option value="Scritto">Scritto</option>
                     <option value="Orale">Orale</option>
                 </select>
+                <input type="date" id="quick-grade-date" aria-label="Data voto"
+                    class="w-full sm:w-40 px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
                 <button type="submit" class="px-5 py-2.5 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 active:scale-[0.99] text-white font-semibold rounded-xl text-sm transition shadow-sm flex items-center justify-center gap-2 whitespace-nowrap">
                     <i class="ph-bold ph-plus-circle"></i>
                     Aggiungi Voto
@@ -422,6 +424,7 @@
         const quickGradeSubjectSelect = document.getElementById('quick-grade-subject');
         const quickGradeValueSelect = document.getElementById('quick-grade-value');
         const quickGradeTypeSelect = document.getElementById('quick-grade-type');
+        const quickGradeDateInput = document.getElementById('quick-grade-date');
         const overallAvgEl = document.getElementById('overall-avg');
         const overallBadgeEl = document.getElementById('overall-badge');
         const overallSubtextEl = document.getElementById('overall-subtext');
@@ -443,30 +446,68 @@
             ensureMissingDefaultSubjects();
             ensureSyncCode();
             populateQuickGradeOptions();
+            resetQuickGradeDateInput();
             applyTheme();
             render();
             setupEventListeners();
             startAutoCloudSync();
         }
 
+        // Ripristina eventuali materie predefinite mancanti mantenendo i voti esistenti
         function ensureMissingDefaultSubjects() {
-            let added = false;
-            DEFAULT_SUBJECTS.forEach(defSub => {
-                const exists = state.subjects.some(
-                    s => s.id === defSub.id || s.name.trim().toLowerCase() === defSub.name.trim().toLowerCase()
-                );
-                if (!exists) {
-                    state.subjects.push({
-                        id: defSub.id,
-                        name: defSub.name,
-                        target: defSub.target,
-                        grades: []
-                    });
-                    added = true;
+            try {
+                if (!Array.isArray(state.subjects)) {
+                    state.subjects = JSON.parse(JSON.stringify(DEFAULT_SUBJECTS));
+                    saveState();
+                    return;
                 }
-            });
-            if (added) {
-                saveState();
+
+                const existingIds = new Set(state.subjects.map(s => String(s.id || '').trim().toLowerCase()));
+                const existingNames = new Set(state.subjects.map(s => String(s.name || '').trim().toLowerCase()));
+                let addedMissing = false;
+
+                DEFAULT_SUBJECTS.forEach((defSub, idx) => {
+                    const normId = String(defSub.id || '').trim().toLowerCase();
+                    const normName = String(defSub.name || '').trim().toLowerCase();
+                    if (!existingIds.has(normId) && !existingNames.has(normName)) {
+                        state.subjects.push({
+                            id: defSub.id || `sub-default-${Date.now()}-${idx}`,
+                            name: defSub.name,
+                            target: typeof defSub.target === 'number' ? defSub.target : 6.0,
+                            grades: []
+                        });
+                        existingIds.add(normId);
+                        existingNames.add(normName);
+                        addedMissing = true;
+                    }
+                });
+
+                if (addedMissing) {
+                    saveState();
+                }
+            } catch (e) {}
+        }
+
+        function getTodayIsoDate() {
+            const now = new Date();
+            const offsetMs = now.getTimezoneOffset() * 60000;
+            return new Date(now.getTime() - offsetMs).toISOString().slice(0, 10);
+        }
+
+        function formatDateForBadge(rawDate) {
+            if (!rawDate) {
+                return new Date().toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
+            }
+            const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(rawDate).trim());
+            if (isoMatch) {
+                return `${isoMatch[3]}/${isoMatch[2]}`;
+            }
+            return String(rawDate).trim();
+        }
+
+        function resetQuickGradeDateInput() {
+            if (quickGradeDateInput) {
+                quickGradeDateInput.value = getTodayIsoDate();
             }
         }
 
@@ -604,7 +645,7 @@
                     sub.id,
                     sub.name,
                     sub.target,
-                    sub.grades.map(g => [g.value, g.type === 'Orale' ? 'O' : 'S', g.display || ''])
+                    sub.grades.map(g => [g.value, g.type === 'Orale' ? 'O' : 'S', g.display || '', g.date || ''])
                 ])
             });
         }
@@ -621,7 +662,8 @@
                         id: `${item[0]}-g-${idx}-${Math.random().toString(36).substr(2, 4)}`,
                         value: g[0],
                         display: g[2] ? g[2] : formatGradeBadge(g[0], item[1]),
-                        type: g[1] === 'O' ? 'Orale' : 'Scritto'
+                        type: g[1] === 'O' ? 'Orale' : 'Scritto',
+                        date: g[3] || ''
                     }))
                 }));
                 return true;
@@ -673,11 +715,6 @@
                 const payloadObj = (parsed && typeof parsed === 'object' && parsed.payload)
                     ? parsed.payload
                     : parsed;
-
-                const tempState = {
-                    subjects: state.subjects,
-                    darkMode: state.darkMode
-                };
 
                 const tempJson = JSON.stringify(payloadObj);
                 const testParsed = JSON.parse(tempJson);
@@ -1147,7 +1184,7 @@
             showToast('Materia eliminata', 'info');
         }
 
-        function addGrade(subjectId, rawValue, type = 'Scritto') {
+        function addGrade(subjectId, rawValue, type = 'Scritto', rawDate = '') {
             const subject = state.subjects.find(s => s.id === subjectId);
             if (!subject) return false;
 
@@ -1162,17 +1199,19 @@
                 ? RELIGIONE_GRADES.find(r => r.value.toLowerCase() === String(rawValue).trim().toLowerCase())
                 : null;
 
+            const formattedDate = formatDateForBadge(rawDate);
+
             subject.grades.push({
                 id: Date.now().toString() + Math.random().toString(36).substr(2, 5),
                 value: numericVal,
                 display: relMatch ? relMatch.label : formatGradeBadge(numericVal, subject),
                 type: type,
-                date: new Date().toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })
+                date: formattedDate
             });
 
             saveState();
             render();
-            showToast(`Voto aggiunto a ${subject.name}`, 'success');
+            showToast(`Voto (${formattedDate}) aggiunto a ${subject.name}`, 'success');
             return true;
         }
 
@@ -1261,9 +1300,11 @@
             state.subjects.forEach(sub => {
                 if (sub.grades.length > 0) {
                     allGrades = allGrades.concat(sub.grades);
-                    const avg = calculateAverage(sub.grades);
-                    if (avg >= baseSufficiency) passingSubjects++;
-                    else failingSubjects++;
+                    if (!isReligioneSubject(sub)) {
+                        const avg = calculateAverage(sub.grades);
+                        if (avg >= baseSufficiency) passingSubjects++;
+                        else failingSubjects++;
+                    }
                 }
             });
 
@@ -1271,54 +1312,55 @@
             countFailingEl.textContent = failingSubjects;
             totalGradesCountEl.textContent = `${allGrades.length} vot${allGrades.length === 1 ? 'o' : 'i'} registrat${allGrades.length === 1 ? 'o' : 'i'} in ${state.subjects.length} materi${state.subjects.length === 1 ? 'a' : 'e'}`;
 
-            const subjectsWithGrades = state.subjects.filter(s => s.grades.length > 0);
-            renderOverallTrendChart(subjectsWithGrades);
+            const subjectsForOverallAvg = state.subjects.filter(s => !isReligioneSubject(s) && s.grades.length > 0);
+            renderOverallTrendChart(subjectsForOverallAvg);
 
-            if (subjectsWithGrades.length === 0) {
+            if (subjectsForOverallAvg.length === 0) {
                 overallAvgEl.textContent = '--';
                 overallBadgeEl.textContent = 'Nessun voto';
                 overallBadgeEl.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
-                overallSubtextEl.textContent = 'Inserisci almeno un voto per vedere la media.';
+                overallSubtextEl.textContent = 'Inserisci almeno un voto (esclusa Religione) per vedere la media.';
                 return;
             }
 
-            const sumOfAverages = subjectsWithGrades.reduce((acc, s) => acc + calculateAverage(s.grades), 0);
-            const overallAvg = sumOfAverages / subjectsWithGrades.length;
+            const sumOfAverages = subjectsForOverallAvg.reduce((acc, s) => acc + calculateAverage(s.grades), 0);
+            const overallAvg = sumOfAverages / subjectsForOverallAvg.length;
 
             overallAvgEl.textContent = overallAvg.toFixed(2);
 
             if (overallAvg >= 6.0) {
                 overallBadgeEl.textContent = 'Sufficiente';
                 overallBadgeEl.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400';
-                overallSubtextEl.textContent = `Media calcolata su ${subjectsWithGrades.length} materi${subjectsWithGrades.length === 1 ? 'a' : 'e'}.`;
+                overallSubtextEl.textContent = `Media calcolata su ${subjectsForOverallAvg.length} materi${subjectsForOverallAvg.length === 1 ? 'a' : 'e'} (Religione esclusa).`;
             } else {
                 overallBadgeEl.textContent = 'Insufficiente';
                 overallBadgeEl.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400';
-                overallSubtextEl.textContent = `Media calcolata su ${subjectsWithGrades.length} materi${subjectsWithGrades.length === 1 ? 'a' : 'e'}.`;
+                overallSubtextEl.textContent = `Media calcolata su ${subjectsForOverallAvg.length} materi${subjectsForOverallAvg.length === 1 ? 'a' : 'e'} (Religione esclusa).`;
             }
         }
 
         function renderOverallTrendChart(subjectsWithGrades) {
             if (!overallTrendChartEl) return;
 
+            const eligibleSubjects = (subjectsWithGrades || []).filter(s => !isReligioneSubject(s));
             const timeline = [];
             const runningSubjectGrades = new Map();
 
-            state.subjects.forEach(sub => {
+            eligibleSubjects.forEach(sub => {
                 runningSubjectGrades.set(sub.id, []);
             });
 
             let maxGradeCount = 0;
-            state.subjects.forEach(sub => {
+            eligibleSubjects.forEach(sub => {
                 if (Array.isArray(sub.grades) && sub.grades.length > maxGradeCount) {
                     maxGradeCount = sub.grades.length;
                 }
             });
 
-            // Costruisce la progressione passo-passo man mano che vengono aggiunti i voti
+            // Costruisce la progressione passo-passo man mano che vengono aggiunti i voti (esclusa Religione)
             for (let step = 0; step < maxGradeCount; step++) {
                 let addedInStep = false;
-                state.subjects.forEach(sub => {
+                eligibleSubjects.forEach(sub => {
                     if (Array.isArray(sub.grades) && sub.grades[step]) {
                         runningSubjectGrades.get(sub.id).push(sub.grades[step].value);
                         addedInStep = true;
@@ -1523,13 +1565,19 @@
                             badgeColor = 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/60';
                         }
 
+                        const hasPlusOrMinus = String(g.display || '').includes('+') || String(g.display || '').includes('-');
+                        const showNumericValue = !isReligione && hasPlusOrMinus;
+                        const typeEmoji = g.type === 'Orale' ? '🗣️' : '📄';
+                        const dateLabel = g.date ? escapeHtml(g.date) : '';
+
                         return `
-                            <div class="group inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold ${badgeColor} transition">
+                            <div class="group inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full border text-sm font-bold ${badgeColor} transition shadow-xs">
                                 <span>${escapeHtml(g.display)}</span>
-                                ${isReligione ? '' : `<span class="text-[11px] font-bold opacity-80">${Number.isInteger(g.value) ? g.value : g.value.toFixed(2)}</span>`}
-                                <span class="text-[10px] font-normal opacity-60">${g.type.charAt(0)}</span>
-                                <button type="button" onclick="deleteGrade('${subject.id}', '${g.id}')" title="Rimuovi voto" class="opacity-40 group-hover:opacity-100 hover:text-rose-600 transition ml-0.5">
-                                    <i class="ph-bold ph-x"></i>
+                                ${showNumericValue ? `<span class="text-xs font-extrabold opacity-85">(${Number.isInteger(g.value) ? g.value : g.value.toFixed(2)})</span>` : ''}
+                                <span class="text-sm leading-none" title="${escapeHtml(g.type)}" aria-label="${escapeHtml(g.type)}">${typeEmoji}</span>
+                                ${dateLabel ? `<span class="text-[11px] font-semibold opacity-75">${dateLabel}</span>` : ''}
+                                <button type="button" onclick="deleteGrade('${subject.id}', '${g.id}')" title="Rimuovi voto" class="opacity-50 group-hover:opacity-100 hover:text-rose-600 transition ml-0.5 p-1 rounded-full hover:bg-black/5 dark:hover:bg-white/10">
+                                    <i class="ph-bold ph-x text-sm"></i>
                                 </button>
                             </div>
                         `;
@@ -1612,17 +1660,22 @@
                     </div>
 
                     <!-- Form Aggiunta Rapida Voto -->
-                    <form onsubmit="handleAddGradeSubmit(event, '${subject.id}')" class="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex gap-2">
-                        <select name="gradeValue" aria-label="Seleziona voto" required
-                            class="w-full min-w-0 px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
-                            ${getGradeOptionsHtml(isReligione ? 'Ottimo' : '6', subject)}
-                        </select>
-                        <select name="gradeType" class="px-2 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-600 dark:text-slate-300 focus:outline-none">
-                            <option value="Scritto">Scritto</option>
-                            <option value="Orale">Orale</option>
-                        </select>
-                        <button type="submit" title="Aggiungi voto" class="px-3 py-2 bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-500 text-white rounded-xl text-xs font-semibold transition shrink-0 flex items-center justify-center">
-                            <i class="ph-bold ph-plus text-sm"></i>
+                    <form onsubmit="handleAddGradeSubmit(event, '${subject.id}')" class="pt-3 border-t border-slate-100 dark:border-slate-800/80 space-y-2">
+                        <div class="flex gap-2">
+                            <select name="gradeValue" aria-label="Seleziona voto" required
+                                class="flex-1 min-w-0 px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                ${getGradeOptionsHtml(isReligione ? 'Ottimo' : '6', subject)}
+                            </select>
+                            <select name="gradeType" aria-label="Tipo prova" class="px-2.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 focus:outline-none">
+                                <option value="Scritto">Scritto</option>
+                                <option value="Orale">Orale</option>
+                            </select>
+                            <input type="date" name="gradeDate" value="${getTodayIsoDate()}" aria-label="Data voto"
+                                class="px-2.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <button type="submit" class="w-full py-2.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.99] text-white rounded-xl text-xs font-bold tracking-wide transition shadow-md shadow-blue-600/25 ring-1 ring-inset ring-white/20 flex items-center justify-center gap-1.5">
+                            <i class="ph-bold ph-plus-circle text-base"></i>
+                            <span>Aggiungi Voto</span>
                         </button>
                     </form>
                 `;
@@ -1679,8 +1732,9 @@
             const form = event.target;
             const select = form.elements['gradeValue'];
             const typeSelect = form.elements['gradeType'];
+            const dateInput = form.elements['gradeDate'];
 
-            addGrade(subjectId, select.value, typeSelect.value);
+            addGrade(subjectId, select.value, typeSelect.value, dateInput ? dateInput.value : '');
         }
 
         function setupEventListeners() {
@@ -1792,7 +1846,8 @@
                     showToast('Aggiungi prima una materia', 'error');
                     return;
                 }
-                addGrade(selectedSubjectId, quickGradeValueSelect.value, quickGradeTypeSelect.value);
+                const selectedDate = quickGradeDateInput ? quickGradeDateInput.value : '';
+                addGrade(selectedSubjectId, quickGradeValueSelect.value, quickGradeTypeSelect.value, selectedDate);
             });
 
             safeOn('btn-theme', 'click', () => {
