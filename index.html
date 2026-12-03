@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Registro Voti & Calcolo Sufficienza</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%232563eb%27/%3E%3Cpath%20d%3D%27M32%2015%2058%2027%2032%2039%206%2027Z%27%20fill%3D%27%23fff%27/%3E%3Cpath%20d%3D%27M17%2036v9c8%207%2022%207%2030%200v-9l-15%207Z%27%20fill%3D%27%23fff%27/%3E%3Cpath%20d%3D%27M53%2030v15%27%20stroke%3D%27%23fff%27%20stroke-width%3D%273%27%20stroke-linecap%3D%27round%27/%3E%3C/svg%3E">
     <!-- Caricamento Tailwind CSS per lo styling moderno e responsive -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Caricamento Google Font: Inter -->
@@ -1483,10 +1484,9 @@
             });
             events.sort((a, b) => a.date.localeCompare(b.date));
 
-            // Un punto per ogni giorno con almeno un voto
-            events.forEach((event, i) => {
+            // Un punto per ogni voto, dal primo all'ultimo
+            events.forEach(event => {
                 runningSubjectGrades.get(event.id).push(event.value);
-                if (events[i + 1] && events[i + 1].date === event.date) return;
                 const activeAvgs = [];
                 runningSubjectGrades.forEach(vals => {
                     if (vals.length > 0) {
@@ -1589,8 +1589,8 @@
                 <path d="${areaPath}" fill="url(#overallTrendGradient)" />
                 <path d="${linePath}" fill="none" stroke="${strokeColor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
                 ${circlesHtml}
-                <text x="${padLeft}" y="${height - 2}" text-anchor="start" fill="#94a3b8" font-size="9" font-family="Inter, sans-serif">Inizio</text>
-                <text x="${width - padRight}" y="${height - 2}" text-anchor="end" fill="#94a3b8" font-size="9" font-family="Inter, sans-serif">Ora (${lastVal.toFixed(2)})</text>
+                <text x="${padLeft}" y="${height - 2}" text-anchor="start" fill="#94a3b8" font-size="9" font-family="Inter, sans-serif">${formatDateForBadge(events[0].date) || 'Primo voto'}</text>
+                <text x="${width - padRight}" y="${height - 2}" text-anchor="end" fill="#94a3b8" font-size="9" font-family="Inter, sans-serif">${formatDateForBadge(events[events.length - 1].date) || 'Ultimo voto'} (${lastVal.toFixed(2)})</text>
             `;
         }
 
