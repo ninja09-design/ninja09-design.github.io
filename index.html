@@ -9,7 +9,10 @@
     <!-- Caricamento Google Font: Inter -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Caricamento Phosphor Icons per icone pulite -->
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/regular/style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/bold/style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/fill/style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/duotone/style.css">
     <style>
         body {
             font-family: 'Inter', sans-serif;
@@ -94,8 +97,8 @@
             <div class="flex items-center gap-2 self-end sm:self-auto">
                 <!-- Indicatore Salvataggio -->
                 <div id="sync-status" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5 shadow-sm">
-                    <i id="sync-icon" class="ph-fill ph-cookie text-emerald-500 text-base"></i>
-                    <span id="sync-text" class="hidden sm:inline">Salvato nei cookie</span>
+                    <i id="sync-icon" class="ph-fill ph-floppy-disk text-emerald-500 text-base"></i>
+                    <span id="sync-text" class="hidden sm:inline">Salvato sul dispositivo</span>
                 </div>
 
                 <!-- Pulsante Sincronizzazione Dispositivi -->
@@ -305,7 +308,7 @@
             </div>
 
             <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
-                Inserisci lo <strong>stesso codice</strong> su PC e telefono: i voti e le materie si salveranno e si aggiorneranno <strong>in automatico da entrambe le parti</strong> tramite cloud (oltre a restare salvati nei cookie e in locale).
+                Inserisci lo <strong>stesso codice</strong> su PC e telefono: i voti e le materie si salveranno e si aggiorneranno <strong>in automatico da entrambe le parti</strong> tramite cloud (oltre a restare salvati su ogni dispositivo).
             </p>
 
             <div class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3 mb-4">
@@ -364,13 +367,14 @@
     <script>
         /**
          * Logica Applicazione Registro Voti & Calcolo Sufficienza
-         * Salvataggio principale su Cookie (con chunking automatico per GitHub Pages) e backup locale.
+         * Salvataggio in localStorage; i vecchi cookie vengono letti una sola volta per migrare i dati.
          */
 
         const COOKIE_NAME = 'libretto_scolastico_data';
         const STORAGE_KEY = 'libretto_scolastico_v1';
         const BACKUP_STORAGE_KEY = 'libretto_scolastico_backup_v1';
         const SYNC_CODE_STORAGE_KEY = 'libretto_scolastico_sync_code_v1';
+        const SYNC_META_STORAGE_KEY = 'libretto_scolastico_sync_meta_v1';
         const CLOUD_API_BASE = 'https://mantledb.sh/v2';
         const CLOUD_POLL_MS = 12000;
         const COOKIE_DAYS = 365;
@@ -441,8 +445,13 @@
             syncCode: ''
         };
 
-        let lastSyncedSignature = '';
-        let isCloudSyncing = false;
+        // meta: { code, base (ultimi dati comuni col cloud), updatedAt, dirty }. null = mai sincronizzato
+        let syncMeta = null;
+        let lastSavedSignature = '';
+        let syncRunning = false;
+        let syncAgain = false;
+        let syncPaused = false;
+        let previousSyncCode = '';
         let cloudPollTimer = null;
 
         // --- ELEMENTI DOM ---
@@ -476,7 +485,7 @@
                 state.darkMode = true;
             }
             loadState();
-            ensureMissingDefaultSubjects();
+            lastSavedSignature = getDataSignature();
             ensureSyncCode();
             populateQuickGradeOptions();
             resetQuickGradeDateInput();
@@ -486,56 +495,15 @@
             startAutoCloudSync();
         }
 
-        // Ripristina eventuali materie predefinite mancanti mantenendo i voti esistenti
-        function ensureMissingDefaultSubjects() {
-            try {
-                if (!Array.isArray(state.subjects)) {
-                    state.subjects = JSON.parse(JSON.stringify(DEFAULT_SUBJECTS));
-                    saveState();
-                    return;
-                }
-
-                const existingIds = new Set(state.subjects.map(s => String(s.id || '').trim().toLowerCase()));
-                const existingNames = new Set(state.subjects.map(s => String(s.name || '').trim().toLowerCase()));
-                let addedMissing = false;
-
-                DEFAULT_SUBJECTS.forEach((defSub, idx) => {
-                    const normId = String(defSub.id || '').trim().toLowerCase();
-                    const normName = String(defSub.name || '').trim().toLowerCase();
-                    if (!existingIds.has(normId) && !existingNames.has(normName)) {
-                        state.subjects.push({
-                            id: defSub.id || `sub-default-${Date.now()}-${idx}`,
-                            name: defSub.name,
-                            target: typeof defSub.target === 'number' ? defSub.target : 6.0,
-                            grades: []
-                        });
-                        existingIds.add(normId);
-                        existingNames.add(normName);
-                        addedMissing = true;
-                    }
-                });
-
-                if (addedMissing) {
-                    saveState();
-                }
-            } catch (e) {}
-        }
-
         function getTodayIsoDate() {
             const now = new Date();
             const offsetMs = now.getTimezoneOffset() * 60000;
             return new Date(now.getTime() - offsetMs).toISOString().slice(0, 10);
         }
 
-        function formatDateForBadge(rawDate) {
-            if (!rawDate) {
-                return new Date().toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
-            }
-            const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(rawDate).trim());
-            if (isoMatch) {
-                return `${isoMatch[3]}/${isoMatch[2]}`;
-            }
-            return String(rawDate).trim();
+        function formatDateForBadge(isoDate) {
+            const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || ''));
+            return match ? `${match[3]}/${match[2]}/${match[1].slice(2)}` : '';
         }
 
         function resetQuickGradeDateInput() {
@@ -563,13 +531,9 @@
 
         function generateSyncCode() {
             const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
-            let part1 = '';
-            let part2 = '';
-            for (let i = 0; i < 4; i++) {
-                part1 += chars[Math.floor(Math.random() * chars.length)];
-                part2 += chars[Math.floor(Math.random() * chars.length)];
-            }
-            return `lib-${part1}-${part2}`;
+            const random = crypto.getRandomValues(new Uint8Array(16));
+            const text = Array.from(random, n => chars[n % chars.length]).join('');
+            return `lib-${text.match(/.{4}/g).join('-')}`;
         }
 
         function sanitizeSyncCode(rawCode) {
@@ -642,33 +606,13 @@
             } catch (e) {}
         }
 
-        // Suddivide in più cookie compatti per superare il limite di ~4KB per singolo cookie
-        function saveCookiesChunked(payload) {
-            const CHUNK_SIZE = 3200;
-            const encoded = encodeURIComponent(payload);
-            const totalChunks = Math.max(1, Math.ceil(encoded.length / CHUNK_SIZE));
-
+        // Rimuove i dati lasciati nei cookie dalle versioni precedenti (il codice resta)
+        function deleteDataCookies() {
             for (let i = 0; i < 20; i++) {
                 deleteCookie(`${COOKIE_NAME}_${i}`);
             }
             deleteCookie(`${COOKIE_NAME}_meta`);
-
-            let allWritten = true;
-            for (let i = 0; i < totalChunks; i++) {
-                const sliceEncoded = encoded.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
-                const sliceRaw = decodeURIComponent(sliceEncoded);
-                setCookie(`${COOKIE_NAME}_${i}`, sliceRaw, COOKIE_DAYS);
-                if (getCookie(`${COOKIE_NAME}_${i}`) === null) {
-                    allWritten = false;
-                }
-            }
-
-            setCookie(`${COOKIE_NAME}_meta`, String(totalChunks), COOKIE_DAYS);
-            if (getCookie(`${COOKIE_NAME}_meta`) === null) {
-                allWritten = false;
-            }
-
-            return allWritten;
+            deleteCookie(COOKIE_NAME);
         }
 
         function loadCookiesChunked() {
@@ -700,30 +644,69 @@
             });
         }
 
+        // Gli id finiscono nell'HTML e negli onclick: solo caratteri innocui
+        function safeId(id) {
+            return String(id || '').replace(/[^A-Za-z0-9_-]/g, '_') || 'sub-senza-id';
+        }
+
+        // Date in formato AAAA-MM-GG. Le vecchie "GG/MM" prendono l'anno più recente non futuro
+        function normalizeDate(raw) {
+            const text = String(raw || '').trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+            const short = /^(\d{1,2})\/(\d{1,2})$/.exec(text);
+            if (!short) return '';
+            const monthDay = `${short[2].padStart(2, '0')}-${short[1].padStart(2, '0')}`;
+            const today = getTodayIsoDate();
+            const year = Number(today.slice(0, 4));
+            return `${monthDay > today.slice(5) ? year - 1 : year}-${monthDay}`;
+        }
+
+        // Porta qualsiasi dato (cookie, cloud, backup) nel formato compatto controllato
+        function normalizeSubjects(list) {
+            return list.filter(Array.isArray).map(item => {
+                const name = String(item[1] || 'Materia');
+                const target = Number(item[2]);
+                const grades = (Array.isArray(item[3]) ? item[3] : [])
+                    .filter(g => Array.isArray(g) && Number(g[0]) >= 1 && Number(g[0]) <= 10)
+                    .map(g => [
+                        Number(g[0]),
+                        g[1] === 'O' ? 'O' : 'S',
+                        String(g[2] || formatGradeBadge(Number(g[0]), name)),
+                        normalizeDate(g[3])
+                    ]);
+                return [safeId(item[0]), name, target >= 1 && target <= 10 ? target : 6.0, grades];
+            });
+        }
+
+        function setSubjects(compact) {
+            state.subjects = compact.map(item => ({
+                id: item[0],
+                name: item[1],
+                target: item[2],
+                grades: item[3].map((g, idx) => ({
+                    id: `${item[0]}-g-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+                    value: g[0],
+                    type: g[1] === 'O' ? 'Orale' : 'Scritto',
+                    display: g[2],
+                    date: g[3]
+                }))
+            }));
+        }
+
         function deserializeData(raw) {
             const parsed = JSON.parse(raw);
             if (parsed && Array.isArray(parsed.s)) {
                 state.darkMode = parsed.d === 1;
-                state.subjects = parsed.s.map(item => ({
-                    id: item[0],
-                    name: item[1],
-                    target: typeof item[2] === 'number' ? item[2] : 6.0,
-                    grades: (item[3] || []).map((g, idx) => ({
-                        id: `${item[0]}-g-${idx}-${Math.random().toString(36).substr(2, 4)}`,
-                        value: g[0],
-                        display: g[2] ? g[2] : formatGradeBadge(g[0], item[1]),
-                        type: g[1] === 'O' ? 'Orale' : 'Scritto',
-                        date: g[3] || ''
-                    }))
-                }));
+                setSubjects(normalizeSubjects(parsed.s));
                 return true;
             }
             if (parsed && Array.isArray(parsed.subjects)) {
-                state.subjects = parsed.subjects.map(s => ({
-                    ...s,
-                    target: typeof s.target === 'number' ? s.target : 6.0,
-                    grades: Array.isArray(s.grades) ? s.grades : []
-                }));
+                setSubjects(normalizeSubjects(parsed.subjects.map(s => [
+                    s.id,
+                    s.name,
+                    s.target,
+                    (s.grades || []).map(g => [g.value, g.type === 'Orale' ? 'O' : 'S', g.display, g.date])
+                ])));
                 if (typeof parsed.darkMode === 'boolean') {
                     state.darkMode = parsed.darkMode;
                 }
@@ -744,141 +727,237 @@
                 icon.className = 'ph-fill ph-cloud-check text-emerald-500 text-base';
                 text.textContent = 'Sincronizzato PC + Tel';
             } else if (status === 'saved') {
-                icon.className = 'ph-fill ph-cookie text-emerald-500 text-base';
-                text.textContent = 'Salvato nei cookie';
+                icon.className = 'ph-fill ph-floppy-disk text-emerald-500 text-base';
+                text.textContent = 'Salvato sul dispositivo';
             } else if (status === 'error') {
                 icon.className = 'ph-fill ph-warning-circle text-amber-500 text-base';
                 text.textContent = 'Usa Esporta per salvare';
+            } else if (status === 'paused') {
+                icon.className = 'ph-fill ph-pause-circle text-amber-500 text-base';
+                text.textContent = 'Sincronizzazione in pausa';
             }
         }
 
-        function getStateSignature() {
-            return serializeCompact();
+        // Confronta solo materie e voti: il tema non genera conflitti
+        function getDataSignature() {
+            return JSON.stringify(JSON.parse(serializeCompact()).s);
         }
 
-        function applyRemotePayload(rawOrObj, showNotification = false) {
+        function hasGrades(compactSubjects) {
+            return compactSubjects.some(item => Array.isArray(item[3]) && item[3].length > 0);
+        }
+
+        function loadSyncMeta() {
             try {
-                const rawStr = typeof rawOrObj === 'string' ? rawOrObj : JSON.stringify(rawOrObj);
-                if (!rawStr || rawStr === lastSyncedSignature) return false;
+                syncMeta = JSON.parse(localStorage.getItem(SYNC_META_STORAGE_KEY));
+            } catch (e) {
+                syncMeta = null;
+            }
+        }
 
-                const parsed = JSON.parse(rawStr);
-                const payloadObj = (parsed && typeof parsed === 'object' && parsed.payload)
-                    ? parsed.payload
-                    : parsed;
+        function saveSyncMeta() {
+            try {
+                localStorage.setItem(SYNC_META_STORAGE_KEY, JSON.stringify(syncMeta));
+            } catch (e) {}
+        }
 
-                const tempJson = JSON.stringify(payloadObj);
-                const testParsed = JSON.parse(tempJson);
-                if (!testParsed || (!Array.isArray(testParsed.s) && !Array.isArray(testParsed.subjects))) {
-                    return false;
-                }
-
-                const prevSubjects = state.subjects;
-                const prevDark = state.darkMode;
-
-                if (!deserializeData(tempJson)) {
-                    state.subjects = prevSubjects;
-                    state.darkMode = prevDark;
-                    return false;
-                }
-
-                ensureMissingDefaultSubjects();
-                const compactPayload = serializeCompact();
-                saveCookiesChunked(compactPayload);
-                try {
-                    localStorage.setItem(STORAGE_KEY, compactPayload);
-                    localStorage.setItem(BACKUP_STORAGE_KEY, compactPayload);
-                } catch (e) {}
-
-                lastSyncedSignature = compactPayload;
-                populateQuickGradeOptions();
-                applyTheme();
-                render();
-                updateSyncUI('cloud-synced');
-
-                if (showNotification) {
-                    showToast('Voti aggiornati automaticamente dall\'altro dispositivo!', 'info');
-                }
+        function persistLocal() {
+            try {
+                localStorage.setItem(STORAGE_KEY, serializeCompact());
                 return true;
             } catch (e) {
                 return false;
             }
         }
 
-        async function pushToCloud(force = false) {
-            if (!state.syncCode || isCloudSyncing) return;
-            const currentSig = getStateSignature();
-            if (!force && currentSig === lastSyncedSignature) {
-                updateSyncUI('cloud-synced');
-                return;
-            }
-
-            isCloudSyncing = true;
-            updateSyncUI('syncing');
-
+        function applyRemoteSubjects(compact, showNotification) {
+            // Copia di sicurezza dei dati che stanno per essere sostituiti
             try {
-                const endpoint = `${CLOUD_API_BASE}/${encodeURIComponent(state.syncCode)}/libretto`;
-                const response = await fetch(endpoint, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        updatedAt: Date.now(),
-                        payload: JSON.parse(currentSig)
-                    })
-                });
+                localStorage.setItem(BACKUP_STORAGE_KEY, serializeCompact());
+            } catch (e) {}
 
-                if (response.ok) {
-                    lastSyncedSignature = currentSig;
-                    updateSyncUI('cloud-synced');
-                } else {
-                    updateSyncUI('saved');
-                }
-            } catch (e) {
-                updateSyncUI('saved');
-            } finally {
-                isCloudSyncing = false;
+            setSubjects(compact);
+            persistLocal();
+            lastSavedSignature = getDataSignature();
+            render();
+
+            if (showNotification) {
+                showToast('Voti aggiornati dal cloud', 'info');
             }
         }
 
-        async function pullFromCloud(isInitial = false) {
-            if (!state.syncCode || isCloudSyncing) return;
+        // Se un lato non è cambiato vince l'altro; se sono cambiati entrambi decide preferLocal
+        function pick(base, local, remote, preferLocal) {
+            if (local === base) return remote;
+            if (remote === base) return local;
+            return preferLocal ? local : remote;
+        }
 
-            try {
-                const endpoint = `${CLOUD_API_BASE}/${encodeURIComponent(state.syncCode)}/libretto`;
-                const response = await fetch(endpoint, { method: 'GET', cache: 'no-store' });
-                if (!response.ok) {
-                    if (isInitial) {
-                        await pushToCloud(true);
-                    }
+        // Conta i voti identici: le aggiunte e le rimozioni di entrambi i lati si sommano
+        function mergeGrades(base, local, remote) {
+            const count = list => list.reduce((map, g) => {
+                const key = JSON.stringify(g);
+                return map.set(key, (map.get(key) || 0) + 1);
+            }, new Map());
+            const b = count(base), l = count(local), r = count(remote);
+            const result = [];
+            new Set([...l.keys(), ...r.keys()]).forEach(key => {
+                const nb = b.get(key) || 0, nl = l.get(key) || 0, nr = r.get(key) || 0;
+                const total = nl === nb ? nr : (nr === nb || nl === nr) ? nl : Math.max(0, nl + nr - nb);
+                for (let i = 0; i < total; i++) result.push(JSON.parse(key));
+            });
+            return result;
+        }
+
+        function mergeSubjects(base, local, remote, preferLocal) {
+            const byId = list => new Map(list.map(s => [s[0], s]));
+            const b = byId(base), l = byId(local), r = byId(remote);
+            const result = [];
+            new Set([...l.keys(), ...r.keys()]).forEach(id => {
+                const old = b.get(id), mine = l.get(id), theirs = r.get(id);
+                if (!mine || !theirs) {
+                    const only = mine || theirs;
+                    // Eliminata da un lato e invariata dall'altro: resta eliminata
+                    if (!old || JSON.stringify(old) !== JSON.stringify(only)) result.push(only);
                     return;
                 }
+                const prev = old || [id, null, null, []];
+                result.push([
+                    id,
+                    pick(prev[1], mine[1], theirs[1], preferLocal),
+                    pick(prev[2], mine[2], theirs[2], preferLocal),
+                    mergeGrades(prev[3], mine[3], theirs[3])
+                ]);
+            });
+            return result;
+        }
 
-                const remoteDoc = await response.json();
-                const remotePayload = remoteDoc && remoteDoc.payload ? remoteDoc.payload : remoteDoc;
-                const remoteSig = JSON.stringify(remotePayload);
+        // Prima legge sempre dal cloud, poi decide se scaricare o caricare
+        async function syncWithCloud() {
+            if (!state.syncCode || syncPaused) return;
+            if (syncRunning) {
+                syncAgain = true;
+                return;
+            }
+            syncRunning = true;
+            const code = state.syncCode;
 
-                if (isInitial) {
-                    const hasLocalGrades = state.subjects.some(s => Array.isArray(s.grades) && s.grades.length > 0);
-                    const remoteHasGrades = Array.isArray(remotePayload && remotePayload.s)
-                        ? remotePayload.s.some(item => Array.isArray(item[3]) && item[3].length > 0)
-                        : (Array.isArray(remotePayload && remotePayload.subjects)
-                            ? remotePayload.subjects.some(sub => Array.isArray(sub.grades) && sub.grades.length > 0)
-                            : false);
+            try {
+                const endpoint = `${CLOUD_API_BASE}/${encodeURIComponent(code)}/libretto`;
+                const response = await fetch(endpoint, { method: 'GET', cache: 'no-store' });
+                let remote = null;
+                if (response.ok) {
+                    const doc = await response.json();
+                    const payload = doc && doc.payload ? doc.payload : doc;
+                    if (!payload || !Array.isArray(payload.s)) throw new Error('Dati cloud non validi');
+                    remote = { subjects: normalizeSubjects(payload.s), updatedAt: (doc && doc.updatedAt) || 0 };
+                } else if (response.status !== 404 && response.status !== 400) {
+                    throw new Error('Cloud non disponibile');
+                }
+                if (code !== state.syncCode) return;
 
-                    if (!hasLocalGrades && remoteHasGrades) {
-                        applyRemotePayload(remotePayload, false);
+                const meta = syncMeta && syncMeta.code === code ? syncMeta : null;
+                const localSig = getDataSignature();
+                let action = 'push';
+                let outgoing = JSON.parse(localSig);
+
+                if (remote) {
+                    const remoteSig = JSON.stringify(remote.subjects);
+                    const localHas = hasGrades(JSON.parse(localSig));
+                    const remoteHas = hasGrades(remote.subjects);
+
+                    if (remoteSig === localSig) {
+                        action = 'none';
+                    } else if (!meta) {
+                        // Primo contatto con questo codice: mai cancellare voti senza chiedere
+                        if (!localHas) {
+                            action = 'pull';
+                        } else if (remoteHas) {
+                            const useCloud = window.confirm(
+                                'Sul cloud ci sono voti diversi da quelli di questo dispositivo.\n\n' +
+                                'OK: usa i voti del cloud (sostituiscono quelli di qui).\n' +
+                                'Annulla: non cambiare nulla.'
+                            );
+                            if (!useCloud) {
+                                cancelSync();
+                                return;
+                            }
+                            action = 'pull';
+                        }
+                    } else if (!meta.dirty) {
+                        action = 'pull';
                     } else {
-                        lastSyncedSignature = getStateSignature();
-                        await pushToCloud(true);
+                        // Modifiche in attesa: si uniscono con quelle arrivate dal cloud
+                        outgoing = mergeSubjects(meta.base || [], outgoing, remote.subjects, meta.updatedAt >= remote.updatedAt);
+                        if (JSON.stringify(outgoing) !== localSig) {
+                            applyRemoteSubjects(outgoing, true);
+                            // Il cloud letto è ora incorporato: diventa la nuova base
+                            syncMeta = { ...meta, base: remote.subjects, dirty: true };
+                            saveSyncMeta();
+                        }
                     }
-                } else if (remoteSig && remoteSig !== lastSyncedSignature) {
-                    applyRemotePayload(remotePayload, true);
+                }
+
+                if (action === 'push') {
+                    updateSyncUI('syncing');
+                    const sent = JSON.parse(serializeCompact());
+                    const updatedAt = Date.now();
+                    const result = await fetch(endpoint, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ updatedAt, payload: sent })
+                    });
+                    if (!result.ok) throw new Error('Salvataggio cloud fallito');
+                    if (code !== state.syncCode) return;
+                    // Se nel frattempo ci sono state altre modifiche, restano da inviare
+                    const changed = getDataSignature() !== JSON.stringify(sent.s);
+                    syncMeta = {
+                        code,
+                        base: JSON.parse(JSON.stringify(normalizeSubjects(sent.s))),
+                        updatedAt: changed ? Date.now() : updatedAt,
+                        dirty: changed
+                    };
+                    if (changed) syncAgain = true;
                 } else {
-                    updateSyncUI('cloud-synced');
+                    // 'pull' o 'none'. Se l'utente ha modificato durante l'attesa, si rivaluta
+                    if (getDataSignature() !== localSig) {
+                        syncAgain = true;
+                        return;
+                    }
+                    if (action === 'pull') applyRemoteSubjects(remote.subjects, true);
+                    syncMeta = { code, base: remote.subjects, updatedAt: remote.updatedAt, dirty: false };
                 }
+                saveSyncMeta();
+                previousSyncCode = '';
+                updateSyncUI('cloud-synced');
             } catch (e) {
-                if (isInitial) {
-                    updateSyncUI('saved');
+                updateSyncUI('saved');
+            } finally {
+                syncRunning = false;
+                if (syncAgain) {
+                    syncAgain = false;
+                    syncWithCloud();
                 }
+            }
+        }
+
+        function storeSyncCode(code) {
+            state.syncCode = code;
+            setCookie(`${COOKIE_NAME}_code`, code, COOKIE_DAYS);
+            try {
+                localStorage.setItem(SYNC_CODE_STORAGE_KEY, code);
+            } catch (e) {}
+            if (currentSyncCodeEl) currentSyncCodeEl.textContent = code;
+        }
+
+        function cancelSync() {
+            if (previousSyncCode) {
+                storeSyncCode(previousSyncCode);
+                previousSyncCode = '';
+                showToast('Collegamento annullato', 'info');
+            } else {
+                syncPaused = true;
+                updateSyncUI('paused');
             }
         }
 
@@ -886,62 +965,61 @@
             if (cloudPollTimer) {
                 clearInterval(cloudPollTimer);
             }
-            pullFromCloud(true);
+            syncWithCloud();
 
             cloudPollTimer = setInterval(() => {
                 if (document.visibilityState === 'visible') {
-                    pullFromCloud(false);
+                    syncWithCloud();
                 }
             }, CLOUD_POLL_MS);
 
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'visible') {
-                    pullFromCloud(false);
+                    syncWithCloud();
                 }
             });
         }
 
         function loadState() {
+            loadSyncMeta();
             let loaded = false;
 
-            const cookieRaw = loadCookiesChunked();
-            if (cookieRaw) {
+            const sources = [
+                () => localStorage.getItem(STORAGE_KEY),
+                () => localStorage.getItem(BACKUP_STORAGE_KEY),
+                loadCookiesChunked
+            ];
+            for (const read of sources) {
                 try {
-                    if (deserializeData(cookieRaw)) {
+                    const raw = read();
+                    if (raw && deserializeData(raw)) {
                         loaded = true;
+                        break;
                     }
                 } catch (e) {}
             }
 
-            if (!loaded) {
-                try {
-                    const localRaw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(BACKUP_STORAGE_KEY);
-                    if (localRaw && deserializeData(localRaw)) {
-                        loaded = true;
-                    }
-                } catch (e) {}
-            }
-
-            if (loaded) {
-                lastSyncedSignature = getStateSignature();
-                updateSyncUI('saved');
-            } else {
-                saveState();
-            }
+            // I cookie si cancellano solo dopo aver copiato i dati in localStorage
+            const stored = persistLocal();
+            if (stored) deleteDataCookies();
+            updateSyncUI(stored ? 'saved' : 'error');
         }
 
         function saveState() {
-            const compactPayload = serializeCompact();
-            const cookieSaved = saveCookiesChunked(compactPayload);
+            const stored = persistLocal();
+            updateSyncUI(stored ? 'saved' : 'error');
 
-            try {
-                localStorage.setItem(STORAGE_KEY, compactPayload);
-                localStorage.setItem(BACKUP_STORAGE_KEY, compactPayload);
-            } catch (e) {}
-
-            updateSyncUI(cookieSaved ? 'saved' : 'error');
-            pushToCloud(false);
-            return cookieSaved;
+            if (syncMeta) {
+                const changed = syncMeta.dirty || getDataSignature() !== lastSavedSignature;
+                if (changed) {
+                    syncMeta.dirty = true;
+                    syncMeta.updatedAt = Date.now();
+                    saveSyncMeta();
+                }
+            }
+            lastSavedSignature = getDataSignature();
+            syncWithCloud();
+            return stored;
         }
 
         function exportBackup() {
@@ -967,7 +1045,6 @@
             reader.onload = function(e) {
                 try {
                     if (deserializeData(e.target.result)) {
-                        ensureMissingDefaultSubjects();
                         saveState();
                         populateQuickGradeOptions();
                         applyTheme();
@@ -1248,14 +1325,15 @@
                 ? RELIGIONE_GRADES.find(r => r.value.toLowerCase() === String(rawValue).trim().toLowerCase())
                 : null;
 
-            const formattedDate = formatDateForBadge(rawDate);
+            const gradeDate = normalizeDate(rawDate) || getTodayIsoDate();
+            const formattedDate = formatDateForBadge(gradeDate);
 
             subject.grades.push({
                 id: Date.now().toString() + Math.random().toString(36).substr(2, 5),
                 value: numericVal,
                 display: relMatch ? relMatch.label : formatGradeBadge(numericVal, subject),
                 type: type,
-                date: formattedDate
+                date: gradeDate
             });
 
             saveState();
@@ -1361,14 +1439,14 @@
             countFailingEl.textContent = failingSubjects;
             totalGradesCountEl.textContent = `${allGrades.length} vot${allGrades.length === 1 ? 'o' : 'i'} registrat${allGrades.length === 1 ? 'o' : 'i'} in ${state.subjects.length} materi${state.subjects.length === 1 ? 'a' : 'e'}`;
 
-            const subjectsForOverallAvg = state.subjects.filter(s => !isReligioneSubject(s) && s.grades.length > 0);
+            const subjectsForOverallAvg = state.subjects.filter(s => s.grades.length > 0);
             renderOverallTrendChart(subjectsForOverallAvg);
 
             if (subjectsForOverallAvg.length === 0) {
                 overallAvgEl.textContent = '--';
                 overallBadgeEl.textContent = 'Nessun voto';
                 overallBadgeEl.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
-                overallSubtextEl.textContent = 'Inserisci almeno un voto (esclusa Religione) per vedere la media.';
+                overallSubtextEl.textContent = 'Inserisci almeno un voto per vedere la media.';
                 return;
             }
 
@@ -1380,18 +1458,18 @@
             if (overallAvg >= 6.0) {
                 overallBadgeEl.textContent = 'Sufficiente';
                 overallBadgeEl.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400';
-                overallSubtextEl.textContent = `Media calcolata su ${subjectsForOverallAvg.length} materi${subjectsForOverallAvg.length === 1 ? 'a' : 'e'} (Religione esclusa).`;
+                overallSubtextEl.textContent = `Media calcolata su ${subjectsForOverallAvg.length} materi${subjectsForOverallAvg.length === 1 ? 'a' : 'e'}.`;
             } else {
                 overallBadgeEl.textContent = 'Insufficiente';
                 overallBadgeEl.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400';
-                overallSubtextEl.textContent = `Media calcolata su ${subjectsForOverallAvg.length} materi${subjectsForOverallAvg.length === 1 ? 'a' : 'e'} (Religione esclusa).`;
+                overallSubtextEl.textContent = `Media calcolata su ${subjectsForOverallAvg.length} materi${subjectsForOverallAvg.length === 1 ? 'a' : 'e'}.`;
             }
         }
 
         function renderOverallTrendChart(subjectsWithGrades) {
             if (!overallTrendChartEl) return;
 
-            const eligibleSubjects = (subjectsWithGrades || []).filter(s => !isReligioneSubject(s));
+            const eligibleSubjects = (subjectsWithGrades || []);
             const timeline = [];
             const runningSubjectGrades = new Map();
 
@@ -1399,36 +1477,25 @@
                 runningSubjectGrades.set(sub.id, []);
             });
 
-            let maxGradeCount = 0;
+            const events = [];
             eligibleSubjects.forEach(sub => {
-                if (Array.isArray(sub.grades) && sub.grades.length > maxGradeCount) {
-                    maxGradeCount = sub.grades.length;
-                }
+                sub.grades.forEach(g => events.push({ id: sub.id, value: g.value, date: g.date || '' }));
             });
+            events.sort((a, b) => a.date.localeCompare(b.date));
 
-            for (let step = 0; step < maxGradeCount; step++) {
-                let addedInStep = false;
-                eligibleSubjects.forEach(sub => {
-                    if (Array.isArray(sub.grades) && sub.grades[step]) {
-                        runningSubjectGrades.get(sub.id).push(sub.grades[step].value);
-                        addedInStep = true;
+            // Un punto per ogni giorno con almeno un voto
+            events.forEach((event, i) => {
+                runningSubjectGrades.get(event.id).push(event.value);
+                if (events[i + 1] && events[i + 1].date === event.date) return;
+                const activeAvgs = [];
+                runningSubjectGrades.forEach(vals => {
+                    if (vals.length > 0) {
+                        activeAvgs.push(vals.reduce((acc, v) => acc + v, 0) / vals.length);
                     }
                 });
-
-                if (addedInStep) {
-                    const activeAvgs = [];
-                    runningSubjectGrades.forEach(vals => {
-                        if (vals.length > 0) {
-                            const sum = vals.reduce((acc, v) => acc + v, 0);
-                            activeAvgs.push(sum / vals.length);
-                        }
-                    });
-                    if (activeAvgs.length > 0) {
-                        const stepAvg = activeAvgs.reduce((acc, v) => acc + v, 0) / activeAvgs.length;
-                        timeline.push(Number(stepAvg.toFixed(2)));
-                    }
-                }
-            }
+                const stepAvg = activeAvgs.reduce((acc, v) => acc + v, 0) / activeAvgs.length;
+                timeline.push(Number(stepAvg.toFixed(2)));
+            });
 
             if (timeline.length === 0) {
                 if (overallTrendLabelEl) {
@@ -1616,7 +1683,7 @@
                         const hasPlusOrMinus = String(g.display || '').includes('+') || String(g.display || '').includes('-');
                         const showNumericValue = !isReligione && hasPlusOrMinus;
                         const typeEmoji = g.type === 'Orale' ? '🗣️' : '📄';
-                        const dateLabel = g.date ? escapeHtml(g.date) : '';
+                        const dateLabel = escapeHtml(formatDateForBadge(g.date));
 
                         return `
                             <div class="group inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full border text-sm font-bold ${badgeColor} transition shadow-xs">
@@ -1851,18 +1918,17 @@
                     showToast('Inserisci un codice di almeno 4 caratteri', 'error');
                     return;
                 }
-                state.syncCode = cleaned;
-                setCookie(`${COOKIE_NAME}_code`, state.syncCode, COOKIE_DAYS);
-                try {
-                    localStorage.setItem(SYNC_CODE_STORAGE_KEY, state.syncCode);
-                } catch (err) {}
-                if (currentSyncCodeEl) currentSyncCodeEl.textContent = state.syncCode;
+                previousSyncCode = state.syncCode;
+                if (cleaned !== state.syncCode) {
+                    syncMeta = null;
+                    saveSyncMeta();
+                }
+                storeSyncCode(cleaned);
                 syncCodeInput.value = '';
-                lastSyncedSignature = '';
-                saveState();
-                pullFromCloud(true);
+                syncPaused = false;
+                syncWithCloud();
                 closeSyncModal();
-                showToast(`Codice "${state.syncCode}" attivo: sincronizzazione automatica avviata`, 'success');
+                showToast(`Codice "${state.syncCode}" impostato`, 'success');
             });
 
             const toggleNewSubjectPanel = (forceOpen = null) => {
