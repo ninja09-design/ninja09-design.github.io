@@ -109,6 +109,9 @@
         }
         html body .barra { display: grid; grid-template-columns: minmax(0, 7rem) 1fr 2.8rem; gap: .6rem; align-items: center; font-size: .8rem; }
         html body .barra i { display: block; height: .55rem; border-radius: 9px; }
+        html body .maniglia { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; min-width: 2rem; min-height: 2rem; }
+        html body .trascinata { opacity: .65; outline: 3px dashed #2447d8; outline-offset: 3px; }
+        html body.riordino, html body.riordino .maniglia { cursor: grabbing; user-select: none; -webkit-user-select: none; }
         @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
     </style>
     <script>
@@ -549,6 +552,7 @@
             applyTheme();
             render();
             setupEventListeners();
+            setupReordering();
             startAutoCloudSync();
         }
 
@@ -870,7 +874,13 @@
             const byId = list => new Map(list.map(s => [s[0], s]));
             const b = byId(base), l = byId(local), r = byId(remote);
             const result = [];
-            new Set([...l.keys(), ...r.keys()]).forEach(id => {
+            // Ordine: se qui non è cambiato vale quello del cloud
+            const common = (list, other) => JSON.stringify(list.map(s => s[0]).filter(id => other.has(id)));
+            const localMoved = common(local, b) !== common(base, l);
+            const remoteMoved = common(remote, b) !== common(base, r);
+            const useRemoteOrder = remoteMoved && (!localMoved || !preferLocal);
+            const ids = useRemoteOrder ? [...r.keys(), ...l.keys()] : [...l.keys(), ...r.keys()];
+            new Set(ids).forEach(id => {
                 const old = b.get(id), mine = l.get(id), theirs = r.get(id);
                 if (!mine || !theirs) {
                     const only = mine || theirs;
@@ -891,7 +901,7 @@
 
         // Prima legge sempre dal cloud, poi decide se scaricare o caricare
         async function syncWithCloud() {
-            if (!state.syncCode || syncPaused) return;
+            if (!state.syncCode || syncPaused || dragged) return;
             if (syncRunning) {
                 syncAgain = true;
                 return;
@@ -911,7 +921,7 @@
                 } else if (response.status !== 404 && response.status !== 400) {
                     throw new Error('Cloud non disponibile');
                 }
-                if (code !== state.syncCode) return;
+                if (code !== state.syncCode || dragged) return;
 
                 const meta = syncMeta && syncMeta.code === code ? syncMeta : null;
                 const localSig = getDataSignature();
@@ -1774,6 +1784,7 @@
                 const cardDateInputId = `card-date-${subject.id}`;
 
                 const card = document.createElement('div');
+                card.dataset.id = subject.id;
                 card.className = `bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 border-t-4 ${borderTopClass} shadow-sm flex flex-col justify-between p-5 animate-fade-in`;
                 const subjectEmoji = getSubjectEmoji(subject.name);
 
@@ -1783,6 +1794,9 @@
                         <div class="flex items-start justify-between gap-2 mb-3">
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-center gap-1.5 group">
+                                    <button type="button" class="maniglia shrink-0 -ml-2 rounded-lg text-slate-400 hover:text-blue-600" title="Trascina per spostare (o usa le frecce)" aria-label="Sposta ${escapeHtml(subject.name)}">
+                                        <svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor" aria-hidden="true" style="margin:auto"><circle cx="4" cy="3" r="1.7"/><circle cx="10" cy="3" r="1.7"/><circle cx="4" cy="9" r="1.7"/><circle cx="10" cy="9" r="1.7"/><circle cx="4" cy="15" r="1.7"/><circle cx="10" cy="15" r="1.7"/></svg>
+                                    </button>
                                     <span class="text-lg leading-none shrink-0" aria-hidden="true">${subjectEmoji}</span>
                                     <h3 id="subject-title-${subject.id}" class="text-lg font-bold text-slate-900 dark:text-white leading-tight truncate">${escapeHtml(subject.name)}</h3>
                                     <button type="button" onclick="startRenameSubject('${subject.id}')" title="Modifica nome materia" class="text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0">
@@ -1861,6 +1875,87 @@
                 `;
 
                 subjectsContainer.appendChild(card);
+            });
+        }
+
+        // --- RIORDINO MATERIE ---
+        let dragged = null;
+
+        function saveSubjectOrder() {
+            const ids = Array.from(subjectsContainer.children, card => card.dataset.id);
+            state.subjects.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+            saveState();
+            syncQuickGradeSubjectSelect();
+            updateDashboardStats();
+        }
+
+        function setupReordering() {
+            let pointerY = 0;
+            let pointerX = 0;
+            let frame = null;
+
+            const moveCard = () => {
+                const target = document.elementFromPoint(pointerX, pointerY);
+                const over = target && target.closest('#subjects-container > div');
+                if (!over || over === dragged) return;
+                const cards = Array.from(subjectsContainer.children);
+                const forward = cards.indexOf(dragged) < cards.indexOf(over);
+                subjectsContainer.insertBefore(dragged, forward ? over.nextSibling : over);
+            };
+
+            // Vicino ai bordi la pagina scorre da sola
+            const autoScroll = () => {
+                if (!dragged) return;
+                const edge = 80;
+                if (pointerY < edge) window.scrollBy(0, -12);
+                else if (pointerY > window.innerHeight - edge) window.scrollBy(0, 12);
+                moveCard();
+                frame = requestAnimationFrame(autoScroll);
+            };
+
+            const finish = () => {
+                if (!dragged) return;
+                cancelAnimationFrame(frame);
+                dragged.classList.remove('trascinata');
+                document.body.classList.remove('riordino');
+                dragged = null;
+                saveSubjectOrder();
+            };
+
+            subjectsContainer.addEventListener('pointerdown', e => {
+                const handle = e.target.closest('.maniglia');
+                if (!handle || e.button !== 0) return;
+                e.preventDefault();
+                dragged = handle.closest('#subjects-container > div');
+                pointerX = e.clientX;
+                pointerY = e.clientY;
+                dragged.classList.add('trascinata');
+                document.body.classList.add('riordino');
+                frame = requestAnimationFrame(autoScroll);
+            });
+
+            // Sulla finestra: spostando la scheda il puntatore catturato andrebbe perso
+            window.addEventListener('pointermove', e => {
+                if (!dragged) return;
+                pointerX = e.clientX;
+                pointerY = e.clientY;
+                moveCard();
+            });
+            window.addEventListener('pointerup', finish);
+            window.addEventListener('pointercancel', finish);
+
+            // Tastiera: frecce sulla maniglia
+            subjectsContainer.addEventListener('keydown', e => {
+                const handle = e.target.closest('.maniglia');
+                const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
+                if (!handle || !step) return;
+                e.preventDefault();
+                const card = handle.closest('#subjects-container > div');
+                const other = step < 0 ? card.previousElementSibling : card.nextElementSibling;
+                if (!other) return;
+                subjectsContainer.insertBefore(card, step < 0 ? other : other.nextSibling);
+                handle.focus();
+                saveSubjectOrder();
             });
         }
 
